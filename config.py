@@ -30,6 +30,9 @@ GRAPH_SCOPES = [
     "User.Read",
     "Mail.Read",
     "Mail.Send",
+    "Mail.ReadWrite",
+    "Calendars.Read",
+    "Calendars.ReadWrite",
 ]
 
 # ===========================
@@ -43,3 +46,15 @@ TOKEN_CACHE_FILE = "storage/ms_token_cache.bin"
 # ===========================
 
 LOG_FILE = "logs/agent.log"
+
+# ===========================
+# Google Calendar Configuration
+# ===========================
+
+GOOGLE_CREDENTIALS_FILE = "credentials/credentials.json"
+
+GOOGLE_TOKEN_FILE = "storage/google_token.json"
+
+GOOGLE_CALENDAR_SCOPES = [
+    "https://www.googleapis.com/auth/calendar"
+]

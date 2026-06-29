@@ -1,0 +1,18 @@
+{
+    "john@gmail.com": {
+        "customer": "John Doe",
+        "last_subject": "Pricing",
+        "last_reply": "The Enterprise plan is available through custom quotation.",
+        "last_meeting_id": "MEETING_001",
+        "last_updated": "2026-06-29T15:19:36.847386",
+        "history": [
+            {
+                "timestamp": "2026-06-29T15:19:36.695237",
+                "subject": "Pricing",
+                "category": "faq",
+                "customer_message": "Can you tell me Enterprise pricing?",
+                "ai_reply": "The Enterprise plan is available through custom quotation."
+            }
+        ]
+    }
+}

@@ -33,3 +33,16 @@ msal
 requests 
 python-dotenv
 langchain-mistralai
+
+google-api-python-client 
+google-auth-httplib2 
+google-auth-oauthlib
+
+faiss-cpu
+langchain-community
+pypdf
+langchain-text-splitters
+
+sentence-transformers
+langchain-huggingface
+faiss-cpu

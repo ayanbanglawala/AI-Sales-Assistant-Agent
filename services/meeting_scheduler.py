@@ -1,0 +1,130 @@
+from datetime import datetime, timedelta
+
+from tools.calendar.availability import AvailabilityFinder
+from tools.calendar.create_event import OutlookCalendarCreator
+from tools.email.extractor import MeetingExtractor
+from tools.email.models import Email
+
+
+class MeetingScheduler:
+    """
+    Intelligent Meeting Scheduler.
+
+    Workflow
+
+    Email
+        ↓
+    Extract Meeting Details
+        ↓
+    Check Requested Slot
+        ↓
+    Available?
+        ↓
+      YES --------→ Book Requested Slot
+
+      NO
+        ↓
+    Find Next Available Slot
+        ↓
+    Book Alternative Slot
+    """
+
+    def __init__(self):
+
+        self.extractor = MeetingExtractor()
+
+        self.availability = AvailabilityFinder()
+
+        self.calendar = OutlookCalendarCreator()
+
+    def schedule(self, email: Email):
+
+        details = self.extractor.extract(email)
+
+        if not details.meeting_date:
+
+            return {
+                "success": False,
+                "message": "No meeting date found."
+            }
+
+        duration = details.duration_minutes or 30
+
+        # ----------------------------------------------------
+        # Requested Time Exists
+        # ----------------------------------------------------
+
+        if details.meeting_time:
+
+            available = self.availability.is_slot_available(
+                date=details.meeting_date,
+                start_time=details.meeting_time,
+                duration=duration,
+            )
+
+            if available:
+
+                start = datetime.strptime(
+                    f"{details.meeting_date} {details.meeting_time}",
+                    "%Y-%m-%d %H:%M"
+                )
+
+                end = start + timedelta(
+                    minutes=duration
+                )
+
+                event = self.calendar.create_event(
+                    subject=email.subject,
+                    start=start,
+                    end=end,
+                    attendees=details.attendees,
+                    body=email.body_preview,
+                    location="Microsoft Teams",
+                )
+
+                return {
+                    "success": True,
+                    "requested_slot": True,
+                    "meeting_start": start,
+                    "meeting_end": end,
+                    "details": details,
+                    "event": event,
+                }
+
+        # ----------------------------------------------------
+        # Requested slot busy
+        # OR
+        # Time not provided
+        # ----------------------------------------------------
+
+        slot = self.availability.find_next_available_slot(
+            date=details.meeting_date,
+            duration=duration,
+        )
+
+        if slot is None:
+
+            return {
+                "success": False,
+                "message": "No free slot available."
+            }
+
+        start, end = slot
+
+        event = self.calendar.create_event(
+            subject=email.subject,
+            start=start,
+            end=end,
+            attendees=details.attendees,
+            body=email.body_preview,
+            location="Microsoft Teams",
+        )
+
+        return {
+            "success": True,
+            "requested_slot": False,
+            "meeting_start": start,
+            "meeting_end": end,
+            "details": details,
+            "event": event,
+        }
