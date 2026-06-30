@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Agent Activity{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Agent Activity</h1>
+    <p class="text-sm text-muted mt-0.5">Every step the agent has taken, in order.</p>
+  </div>
+  <div class="flex gap-2 text-xs">
+    <a href="?" class="px-3 py-1.5 rounded-lg surface {% if not current_level %}font-semibold{% endif %}">All</a>
+    <a href="?level=success" class="px-3 py-1.5 rounded-lg surface {% if current_level == 'success' %}font-semibold{% endif %}">Success</a>
+    <a href="?level=error" class="px-3 py-1.5 rounded-lg surface {% if current_level == 'error' %}font-semibold{% endif %}">Errors</a>
+  </div>
+</div>
+
+<div class="surface rounded-2xl divide-y divide-token">
+  {% for log in page_obj %}
+  <div class="p-4 flex items-start gap-3">
+    <span class="signal-dot mt-1.5 shrink-0" style="{% if log.level == 'error' %}background:var(--danger){% elif log.level == 'warning' %}background:var(--warning){% elif log.level == 'success' %}background:var(--accent){% else %}background:var(--accent-2){% endif %}"></span>
+    <div class="min-w-0 flex-1">
+      <p class="text-sm">{{ log.message }}</p>
+      <p class="text-xs text-muted font-mono mt-1">{{ log.timestamp|date:"d M Y, H:i:s" }} · {{ log.source }}</p>
+    </div>
+  </div>
+  {% empty %}
+  <div class="p-12 text-center text-sm text-muted">No activity recorded yet.</div>
+  {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<div class="flex items-center justify-center gap-2 mt-6 text-sm">
+  {% if page_obj.has_previous %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.previous_page_number }}{% if current_level %}&level={{ current_level }}{% endif %}">Prev</a>{% endif %}
+  <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.next_page_number }}{% if current_level %}&level={{ current_level }}{% endif %}">Next</a>{% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

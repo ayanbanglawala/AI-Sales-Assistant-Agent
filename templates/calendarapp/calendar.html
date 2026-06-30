@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Calendar</h1>
+    <p class="text-sm text-muted mt-0.5">Updates automatically when the agent books a meeting.</p>
+  </div>
+  <a href="{% url 'calendarapp:create' %}" class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">+ Schedule meeting</a>
+</div>
+
+{% if error %}
+<div class="surface rounded-2xl p-6 mb-5" style="border-color:var(--danger)">
+  <p class="text-sm" style="color:var(--danger)">Couldn't load your calendar: {{ error }}</p>
+</div>
+{% endif %}
+
+<div id="calendar-list" class="space-y-3">
+  {% include "calendarapp/_events.html" %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function renderEvents(events) {
+  const wrap = document.getElementById("calendar-list");
+  if (!events.length) {
+    wrap.innerHTML = `<div class="surface rounded-2xl p-12 text-center"><p class="text-sm text-muted">No upcoming events.</p></div>`;
+    return;
+  }
+  let byDay = {};
+  events.forEach(e => {
+    const d = new Date(e.start);
+    const key = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    (byDay[key] = byDay[key] || []).push(e);
+  });
+  let html = "";
+  for (const [day, evs] of Object.entries(byDay)) {
+    html += `<p class="text-xs font-semibold uppercase tracking-wide text-muted mt-5 mb-2">${day}</p>`;
+    evs.forEach(e => {
+      const s = new Date(e.start), en = new Date(e.end);
+      const fmt = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      html += `
+      <div class="surface rounded-2xl p-4 flex items-center gap-4 mb-2">
+        <div class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0" style="background:var(--accent-soft)">
+          <span class="text-[10px] font-semibold" style="color:var(--accent)">${s.toLocaleDateString(undefined,{month:'short'})}</span>
+          <span class="text-sm font-display font-semibold" style="color:var(--accent)">${s.getDate()}</span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold truncate">${e.subject || "(No subject)"}</p>
+          <p class="text-xs text-muted font-mono mt-0.5">${fmt(s)}–${fmt(en)}${e.location ? " · " + e.location : ""}</p>
+          ${e.join_url ? `<a href="${e.join_url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">🔗 Join Teams meeting</a>` : ""}
+        </div>
+        ${e.created_by_agent ? '<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">🤖 Agent</span>' : ''}
+      </div>`;
+    });
+  }
+  wrap.innerHTML = html;
+}
+
+function pollCalendar() {
+  fetch("{% url 'calendarapp:events_api' %}").then(r => r.json()).then(d => renderEvents(d.events)).catch(() => {});
+}
+setInterval(pollCalendar, 20000);
+</script>
+{% endblock %}

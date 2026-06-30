@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Inbox{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Inbox</h1>
+    <p class="text-sm text-muted mt-0.5">Every email the agent has summarised and handled.</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'inbox:preview' %}" class="px-4 py-2 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]">Check unread now</a>
+    <a href="{% url 'inbox:compose' %}" class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Compose</a>
+  </div>
+</div>
+
+<form method="get" class="surface rounded-2xl p-3 mb-5 flex flex-wrap gap-2 items-center">
+  <input type="text" name="q" value="{{ search }}" placeholder="Search by subject…" class="flex-1 min-w-[180px] bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+  <select name="category" class="bg-transparent border border-token rounded-lg px-3 py-2 text-sm">
+    <option value="">All categories</option>
+    {% for value, label in categories %}
+      <option value="{{ value }}" {% if value == current_category %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="answered" class="bg-transparent border border-token rounded-lg px-3 py-2 text-sm">
+    <option value="">Answered / Pending</option>
+    <option value="yes" {% if current_answered == "yes" %}selected{% endif %}>Answered</option>
+    <option value="no" {% if current_answered == "no" %}selected{% endif %}>Pending</option>
+  </select>
+  <button class="px-4 py-2 rounded-lg text-sm font-semibold btn-primary">Filter</button>
+</form>
+
+{% if page_obj %}
+<div class="space-y-2.5">
+  {% for e in page_obj %}
+  <a href="{% url 'inbox:detail' e.pk %}" class="surface rounded-2xl p-4 flex items-start gap-4 hover:bg-[var(--surface-2)] transition block">
+    <div class="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
+      {{ e.sender_name|default:e.sender_email|slice:":1"|upper }}
+    </div>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-sm font-semibold truncate">{{ e.subject }}</p>
+        <span class="text-xs text-muted font-mono shrink-0">{{ e.received_at|date:"d M, H:i" }}</span>
+      </div>
+      <p class="text-xs text-muted mt-0.5">{{ e.sender_name }} · {{ e.sender_email }}</p>
+      <p class="text-sm mt-2 leading-relaxed" style="color:var(--text)">{{ e.summary|default:"No summary available." }}</p>
+      <div class="flex items-center gap-2 mt-3 flex-wrap">
+        <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ e.get_category_display }}</span>
+        <span class="chip" style="background:{% if e.priority == 'high' %}rgba(224,64,92,.12){% else %}var(--surface-2){% endif %};color:{% if e.priority == 'high' %}var(--danger){% else %}var(--text-muted){% endif %}">{{ e.get_priority_display }} priority</span>
+        {% if e.requires_meeting %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">📅 Meeting</span>{% endif %}
+        {% if e.requires_rag %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">📚 Knowledge</span>{% endif %}
+        <span class="chip ml-auto" style="background:{% if e.answered %}var(--accent-soft){% else %}rgba(242,169,59,.12){% endif %};color:{% if e.answered %}var(--accent){% else %}var(--warning){% endif %}">
+          {% if e.answered %}✓ Answered by agent{% else %}Pending{% endif %}
+        </span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<div class="flex items-center justify-center gap-2 mt-6 text-sm">
+  {% if page_obj.has_previous %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.previous_page_number }}">Prev</a>{% endif %}
+  <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="surface rounded-2xl p-12 text-center">
+  <p class="text-sm text-muted">No emails processed yet. Run the agent, or click "Check unread now" to see a live preview.</p>
+</div>
+{% endif %}
+
+{% endblock %}

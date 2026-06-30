@@ -1,0 +1,26 @@
+{% if events %}
+  {% regroup events by start|date:"D, d M" as day_list %}
+  {% for day in day_list %}
+    <p class="text-xs font-semibold uppercase tracking-wide text-muted mt-5 mb-2">{{ day.grouper }}</p>
+    {% for ev in day.list %}
+    <div class="surface rounded-2xl p-4 flex items-center gap-4 mb-2">
+      <div class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0" style="background:var(--accent-soft)">
+        <span class="text-[10px] font-semibold" style="color:var(--accent)">{{ ev.start|date:"M" }}</span>
+        <span class="text-sm font-display font-semibold" style="color:var(--accent)">{{ ev.start|date:"d" }}</span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold truncate">{{ ev.subject|default:"(No subject)" }}</p>
+        <p class="text-xs text-muted font-mono mt-0.5">{{ ev.start|date:"H:i" }}–{{ ev.end|date:"H:i" }}{% if ev.location %} · {{ ev.location }}{% endif %}</p>
+        {% if ev.join_url %}
+          <a href="{{ ev.join_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">
+            🔗 Join Teams meeting
+          </a>
+        {% endif %}
+      </div>
+      {% if ev.created_by_agent %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">🤖 Agent</span>{% endif %}
+    </div>
+    {% endfor %}
+  {% endfor %}
+{% else %}
+  <div class="surface rounded-2xl p-12 text-center"><p class="text-sm text-muted">No upcoming events.</p></div>
+{% endif %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ email.subject }}{% endblock %}
+{% block content %}
+
+<a href="{% url 'inbox:list' %}" class="text-sm text-muted hover:underline">← Back to Inbox</a>
+
+<div class="surface rounded-2xl p-6 mt-4">
+  <div class="flex items-start justify-between gap-4 flex-wrap">
+    <div>
+      <h1 class="font-display text-xl font-semibold">{{ email.subject }}</h1>
+      <p class="text-sm text-muted mt-1">{{ email.sender_name }} &lt;{{ email.sender_email }}&gt; · {{ email.received_at|date:"d M Y, H:i" }}</p>
+    </div>
+    <span class="chip" style="background:{% if email.answered %}var(--accent-soft){% else %}rgba(242,169,59,.12){% endif %};color:{% if email.answered %}var(--accent){% else %}var(--warning){% endif %}">
+      {% if email.answered %}✓ Answered by agent{% else %}Pending{% endif %}
+    </span>
+  </div>
+
+  <div class="flex flex-wrap gap-2 mt-4">
+    <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ email.get_category_display }}</span>
+    <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ email.get_priority_display }} priority</span>
+    {% if email.action_taken %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">Action: {{ email.action_taken }}</span>{% endif %}
+  </div>
+
+  <div class="mt-6 p-4 rounded-xl surface-2">
+    <p class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">AI Summary</p>
+    <p class="text-sm leading-relaxed">{{ email.summary|default:"No summary available." }}</p>
+  </div>
+
+  {% if email.error_message %}
+  <div class="mt-4 p-4 rounded-xl" style="background:rgba(224,64,92,.08)">
+    <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--danger)">Error</p>
+    <p class="text-sm" style="color:var(--danger)">{{ email.error_message }}</p>
+  </div>
+  {% endif %}
+
+  {% if email.conversation %}
+  <div class="mt-6">
+    <a href="{% url 'customers:detail' email.conversation.pk %}" class="text-sm font-medium" style="color:var(--accent)">View full conversation with {{ email.conversation.customer_name }} →</a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

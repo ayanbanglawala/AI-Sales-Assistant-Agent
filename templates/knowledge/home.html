@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Base{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Knowledge Base</h1>
+    <p class="text-sm text-muted mt-0.5">Documents the agent uses to answer product, pricing &amp; policy questions.</p>
+  </div>
+  <form method="post" action="{% url 'knowledge:rebuild' %}">
+    {% csrf_token %}
+    <button class="px-4 py-2 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]">🔄 Rebuild Knowledge Base</button>
+  </form>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-5">
+
+  <div class="lg:col-span-2 space-y-5">
+    <div class="surface rounded-2xl p-5">
+      <h2 class="font-display font-semibold mb-3">Upload a document</h2>
+      <form method="post" action="{% url 'knowledge:upload' %}" enctype="multipart/form-data" class="flex items-center gap-3 flex-wrap">
+        {% csrf_token %}
+        <input type="file" name="file" accept=".pdf" required class="text-sm flex-1 min-w-[200px]">
+        <button class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Upload PDF</button>
+      </form>
+      <p class="text-xs text-muted mt-3">After uploading, click "Rebuild Knowledge Base" so the agent can use it in answers.</p>
+    </div>
+
+    <div class="surface rounded-2xl p-5">
+      <h2 class="font-display font-semibold mb-4">Company documents</h2>
+      {% if docs %}
+        <div class="space-y-2">
+          {% for d in docs %}
+          <div class="flex items-center gap-3 p-3 rounded-xl surface-2">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0" style="background:rgba(224,64,92,.1);color:var(--danger)">PDF</div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium truncate">{{ d.filename }}</p>
+              <p class="text-xs text-muted">{{ d.uploaded_at|date:"d M Y, H:i" }} · {{ d.size_bytes|filesizeformat }}</p>
+            </div>
+            <span class="chip" style="background:{% if d.indexed %}var(--accent-soft){% else %}rgba(242,169,59,.12){% endif %};color:{% if d.indexed %}var(--accent){% else %}var(--warning){% endif %}">
+              {% if d.indexed %}Indexed{% else %}Not indexed{% endif %}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">No documents uploaded yet. The agent currently uses the default company PDFs shipped with the project (pricing, products, FAQ, policies, company profile).</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="surface rounded-2xl p-5 h-fit">
+    <h2 class="font-display font-semibold mb-3">Ask the knowledge base</h2>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="form" value="ask">
+      <textarea name="question" rows="3" class="w-full bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="What's included in the Pro plan?">{{ question }}</textarea>
+      <button class="w-full px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Ask</button>
+    </form>
+    {% if answer %}
+    <div class="mt-4 p-4 rounded-xl surface-2 text-sm leading-relaxed whitespace-pre-line">{{ answer }}</div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

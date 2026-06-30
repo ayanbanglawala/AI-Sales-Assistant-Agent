@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Compose Email{% endblock %}
+{% block content %}
+
+<a href="{% url 'inbox:list' %}" class="text-sm text-muted hover:underline">← Back to Inbox</a>
+
+<div class="surface rounded-2xl p-6 mt-4 max-w-2xl">
+  <h1 class="font-display text-xl font-semibold mb-1">Compose email</h1>
+  <p class="text-sm text-muted mb-6">Sent directly from your connected Outlook account.</p>
+
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    <div>
+      <label class="text-xs font-semibold text-muted">To</label>
+      <input type="email" name="to" required class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="customer@company.com">
+    </div>
+    <div>
+      <label class="text-xs font-semibold text-muted">Subject</label>
+      <input type="text" name="subject" required class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="Following up on our conversation">
+    </div>
+    <div>
+      <label class="text-xs font-semibold text-muted">Message</label>
+      <textarea name="body" required rows="8" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="Write your message…"></textarea>
+    </div>
+    <button class="px-5 py-2.5 rounded-xl text-sm font-semibold btn-primary">Send email</button>
+  </form>
+</div>
+
+{% endblock %}

@@ -1,48 +1,26 @@
-langchain
-
-langchain-mistralai
-
-langgraph
-
-mistralai
-
-langchain-community
-
-faiss-cpu
-
-sentence-transformers
-
+# --- Web UI ---
+Django>=5.0,<6.1
 python-dotenv
 
+# --- Microsoft Graph auth ---
 msal
-
 requests
 
-google-api-python-client
-
-google-auth
-
-google-auth-oauthlib
-
-google-auth-httplib2
-
-pypdf
-
-tiktoken
-msal 
-requests 
-python-dotenv
+# --- AI Agent (Mistral, LangChain, RAG) ---
+langchain
 langchain-mistralai
-
-google-api-python-client 
-google-auth-httplib2 
-google-auth-oauthlib
-
-faiss-cpu
+langgraph
+mistralai
 langchain-community
-pypdf
 langchain-text-splitters
-
-sentence-transformers
 langchain-huggingface
 faiss-cpu
+sentence-transformers
+pypdf
+tiktoken
+
+# --- Optional: Google Calendar (present in agent_core/config.py, unused by default) ---
+google-api-python-client
+google-auth
+google-auth-oauthlib
+google-auth-httplib2

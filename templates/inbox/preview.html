@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Unread Preview{% endblock %}
+{% block content %}
+
+<a href="{% url 'inbox:list' %}" class="text-sm text-muted hover:underline">← Back to Inbox</a>
+
+<div class="flex items-center justify-between mb-6 mt-3 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Live unread preview</h1>
+    <p class="text-sm text-muted mt-0.5">Pulled straight from Outlook just now. This is a read-only look — the agent hasn't acted on these yet.</p>
+  </div>
+</div>
+
+{% if error %}
+<div class="surface rounded-2xl p-6" style="border-color:var(--danger)">
+  <p class="text-sm" style="color:var(--danger)">{{ error }}</p>
+</div>
+{% elif preview %}
+<div class="space-y-2.5">
+  {% for item in preview %}
+  <div class="surface rounded-2xl p-4 flex items-start gap-4">
+    <div class="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
+      {{ item.email.sender_name|default:item.email.sender|slice:":1"|upper }}
+    </div>
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-semibold truncate">{{ item.email.subject }}</p>
+      <p class="text-xs text-muted mt-0.5">{{ item.email.sender_name }} · {{ item.email.sender }}</p>
+      <p class="text-sm mt-2 leading-relaxed">{{ item.decision.summary }}</p>
+      <div class="flex items-center gap-2 mt-3 flex-wrap">
+        <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ item.decision.category }}</span>
+        <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ item.decision.priority }} priority</span>
+        {% if item.decision.requires_meeting %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">📅 Meeting</span>{% endif %}
+        {% if item.decision.requires_rag %}<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">📚 Knowledge</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="surface rounded-2xl p-12 text-center">
+  <p class="text-sm text-muted">🎉 No unread emails right now.</p>
+</div>
+{% endif %}
+
+{% endblock %}

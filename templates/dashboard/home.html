@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Dashboard</h1>
+    <p class="text-sm text-muted mt-0.5">Welcome back, {{ ms_user_name|default:"there" }}. Here's what your agent has been doing.</p>
+  </div>
+  <a href="{% url 'inbox:compose' %}" class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Compose Email</a>
+</div>
+
+<!-- KPI cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Emails processed today</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ kpis.emails_today }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Meetings scheduled</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ kpis.meetings_total }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Replies sent</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ kpis.replies_total }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Active conversations</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ kpis.active_conversations }}</p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-5">
+
+  <!-- Recent emails -->
+  <div class="lg:col-span-2 surface rounded-2xl p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-display font-semibold">Recently processed emails</h2>
+      <a href="{% url 'inbox:list' %}" class="text-xs font-medium" style="color:var(--accent)">View all →</a>
+    </div>
+
+    {% if recent_emails %}
+      <div class="space-y-1">
+        {% for e in recent_emails %}
+        <a href="{% url 'inbox:detail' e.pk %}" class="flex items-start gap-3 p-3 rounded-xl hover:bg-[var(--surface-2)] transition">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
+            {{ e.sender_name|default:e.sender_email|slice:":1"|upper }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-medium truncate">{{ e.subject }}</p>
+              <span class="text-[11px] text-muted font-mono shrink-0">{{ e.received_at|date:"d M, H:i" }}</span>
+            </div>
+            <p class="text-xs text-muted truncate mt-0.5">{{ e.summary|default:"No summary available." }}</p>
+          </div>
+          <span class="chip shrink-0" style="background:{% if e.answered %}var(--accent-soft){% else %}rgba(242,169,59,.12){% endif %};color:{% if e.answered %}var(--accent){% else %}var(--warning){% endif %}">
+            {% if e.answered %}Answered{% else %}Pending{% endif %}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-center py-10">
+        <p class="text-sm text-muted">No emails processed yet. Start the agent from the sidebar to begin monitoring your inbox.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Upcoming meetings + activity -->
+  <div class="space-y-5">
+    <div class="surface rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-semibold">Upcoming meetings</h2>
+        <a href="{% url 'calendarapp:calendar' %}" class="text-xs font-medium" style="color:var(--accent)">Calendar →</a>
+      </div>
+      {% if calendar_error %}
+        <p class="text-xs" style="color:var(--danger)">Couldn't load calendar: {{ calendar_error }}</p>
+      {% elif upcoming_events %}
+        <div class="space-y-3">
+          {% for ev in upcoming_events %}
+          <div class="flex gap-3 items-start">
+            <div class="w-11 h-11 rounded-lg flex flex-col items-center justify-center shrink-0" style="background:var(--surface-2)">
+              <span class="text-[10px] font-semibold text-muted leading-none">{{ ev.start|date:"M" }}</span>
+              <span class="text-sm font-display font-semibold leading-none mt-0.5">{{ ev.start|date:"d" }}</span>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-medium truncate">{{ ev.subject }}</p>
+              <p class="text-xs text-muted font-mono">{{ ev.start|date:"H:i" }}–{{ ev.end|date:"H:i" }}{% if ev.location %} · {{ ev.location }}{% endif %}</p>
+              {% if ev.join_url %}
+                <a href="{{ ev.join_url }}" target="_blank" rel="noopener" class="text-xs font-medium" style="color:var(--accent)">🔗 Join Teams meeting</a>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">No upcoming events in the next 30 days.</p>
+      {% endif %}
+    </div>
+
+    <div class="surface rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-display font-semibold">Agent activity</h2>
+        <a href="{% url 'activity:list' %}" class="text-xs font-medium" style="color:var(--accent)">Logs →</a>
+      </div>
+      {% if recent_activity %}
+        <div class="space-y-3">
+          {% for log in recent_activity %}
+          <div class="flex gap-2.5 text-xs">
+            <span class="signal-dot mt-1 shrink-0" style="{% if log.level == 'error' %}background:var(--danger){% elif log.level == 'warning' %}background:var(--warning){% else %}{% endif %}"></span>
+            <div>
+              <p class="text-muted leading-relaxed">{{ log.message }}</p>
+              <p class="font-mono text-[10px] text-muted mt-0.5">{{ log.timestamp|date:"d M H:i" }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">No activity yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Live KPI / agent-state refresh every 20s, no full reload
+  setInterval(() => {
+    fetch("{% url 'dashboard:api_status' %}").then(r => r.json()).then(d => {
+      // status reflected via the persistent topbar dot on next nav; kept lightweight here
+    }).catch(() => {});
+  }, 20000);
+</script>
+{% endblock %}

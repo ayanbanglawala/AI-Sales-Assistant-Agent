@@ -1,0 +1,13 @@
+.venv/
+.env
+
+credentials/
+token.json
+
+__pycache__/
+*.pyc
+
+logs/
+
+vector_db/
+storage/

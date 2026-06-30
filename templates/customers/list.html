@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}All Customers{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">All Customers</h1>
+    <p class="text-sm text-muted mt-0.5">Every customer conversation the agent has tracked.</p>
+  </div>
+  <form method="get" class="flex gap-2">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search name or email…" class="bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+    <button class="px-4 py-2 rounded-lg text-sm font-semibold surface hover:bg-[var(--surface-2)]">Search</button>
+  </form>
+</div>
+
+{% if conversations %}
+<div class="grid md:grid-cols-2 gap-4">
+  {% for c in conversations %}
+  <a href="{% url 'customers:detail' c.pk %}" class="surface rounded-2xl p-5 flex items-start gap-4 hover:bg-[var(--surface-2)] transition">
+    <div class="w-11 h-11 rounded-full flex items-center justify-center text-sm font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
+      {{ c.customer_name|slice:":1"|upper }}
+    </div>
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-semibold truncate">{{ c.customer_name }}</p>
+      <p class="text-xs text-muted truncate">{{ c.customer_email }}</p>
+      <p class="text-sm mt-2 truncate">{{ c.last_subject|default:"No subject yet" }}</p>
+      <div class="flex items-center gap-2 mt-2">
+        <span class="chip" style="background:var(--surface-2);color:var(--text-muted)">{{ c.message_count }} message{{ c.message_count|pluralize }}</span>
+        <span class="text-xs text-muted font-mono">{{ c.updated_at|date:"d M, H:i" }}</span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="surface rounded-2xl p-12 text-center">
+  <p class="text-sm text-muted">No customer conversations yet. They'll appear here as the agent processes emails.</p>
+</div>
+{% endif %}
+
+{% endblock %}
