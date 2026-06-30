@@ -19,11 +19,15 @@ def home(request):
     recent_activity = ActivityLog.objects.all()[:8]
 
     try:
-        upcoming_events = agent_bridge.sync_calendar(top=20)[:5]
+        upcoming_events = list(agent_bridge.sync_calendar(top=20)[:5])
         calendar_error = None
     except Exception as e:
-        upcoming_events = CalendarEventCache.objects.filter(start__gte=timezone.now()).order_by("start")[:5]
+        upcoming_events = list(CalendarEventCache.objects.filter(start__gte=timezone.now()).order_by("start")[:5])
         calendar_error = str(e)
+
+    now = timezone.now()
+    for ev in upcoming_events:
+        ev.can_join = bool(ev.join_url) and (ev.start - now <= timedelta(minutes=10)) and (now <= ev.end)
 
     kpis = {
         "emails_today": ProcessedEmail.objects.filter(received_at__date=today).count(),

@@ -24,6 +24,15 @@
 
 {% block extra_js %}
 <script>
+function statusFor(start, end) {
+  const now = new Date();
+  const msToStart = start - now;
+  const tenMin = 10 * 60 * 1000;
+  if (now >= start && now <= end) return "live";
+  if (msToStart > 0 && msToStart <= tenMin) return "soon";
+  return "later";
+}
+
 function renderEvents(events) {
   const wrap = document.getElementById("calendar-list");
   if (!events.length) {
@@ -42,6 +51,21 @@ function renderEvents(events) {
     evs.forEach(e => {
       const s = new Date(e.start), en = new Date(e.end);
       const fmt = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      const status = statusFor(s, en);
+      const joinable = e.join_url && (status === "soon" || status === "live");
+
+      let joinBlock = "";
+      if (joinable) {
+        joinBlock = `
+          <a href="${e.join_url}" target="_blank" rel="noopener"
+             class="inline-flex items-center gap-2 mt-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold btn-primary">
+            <span class="signal-dot" style="background:#06241D"></span>
+            ${status === "live" ? "Join now — meeting is live" : "Join — starting soon"}
+          </a>`;
+      } else if (e.join_url) {
+        joinBlock = `<a href="${e.join_url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">🔗 Teams link (join button appears 10 min before start)</a>`;
+      }
+
       html += `
       <div class="surface rounded-2xl p-4 flex items-center gap-4 mb-2">
         <div class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0" style="background:var(--accent-soft)">
@@ -51,9 +75,9 @@ function renderEvents(events) {
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold truncate">${e.subject || "(No subject)"}</p>
           <p class="text-xs text-muted font-mono mt-0.5">${fmt(s)}–${fmt(en)}${e.location ? " · " + e.location : ""}</p>
-          ${e.join_url ? `<a href="${e.join_url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">🔗 Join Teams meeting</a>` : ""}
+          ${joinBlock}
         </div>
-        ${e.created_by_agent ? '<span class="chip" style="background:rgba(91,79,224,.1);color:var(--accent-2)">🤖 Agent</span>' : ''}
+        ${e.created_by_agent ? '<span class="chip shrink-0" style="background:rgba(91,79,224,.1);color:var(--accent-2)">🤖 Agent</span>' : ''}
       </div>`;
     });
   }
@@ -63,6 +87,10 @@ function renderEvents(events) {
 function pollCalendar() {
   fetch("{% url 'calendarapp:events_api' %}").then(r => r.json()).then(d => renderEvents(d.events)).catch(() => {});
 }
-setInterval(pollCalendar, 20000);
+// Refresh immediately on load (replaces the server-rendered list with the
+// live-aware version), then keep polling so the Join button appears on
+// time without needing a page reload.
+document.addEventListener("DOMContentLoaded", pollCalendar);
+setInterval(pollCalendar, 15000);
 </script>
 {% endblock %}

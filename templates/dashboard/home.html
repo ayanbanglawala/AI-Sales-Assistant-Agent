@@ -86,7 +86,11 @@
             <div class="min-w-0">
               <p class="text-sm font-medium truncate">{{ ev.subject }}</p>
               <p class="text-xs text-muted font-mono">{{ ev.start|date:"H:i" }}–{{ ev.end|date:"H:i" }}{% if ev.location %} · {{ ev.location }}{% endif %}</p>
-              {% if ev.join_url %}
+              {% if ev.can_join %}
+                <a href="{{ ev.join_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 mt-1.5 px-3 py-1 rounded-lg text-xs font-semibold btn-primary">
+                  <span class="signal-dot" style="background:#06241D"></span> Join now
+                </a>
+              {% elif ev.join_url %}
                 <a href="{{ ev.join_url }}" target="_blank" rel="noopener" class="text-xs font-medium" style="color:var(--accent)">🔗 Join Teams meeting</a>
               {% endif %}
             </div>
