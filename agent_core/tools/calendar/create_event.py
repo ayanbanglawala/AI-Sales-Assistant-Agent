@@ -1,6 +1,8 @@
 from datetime import datetime
 
 from tools.outlook.graph import GraphClient
+from tools.calendar.meeting_links import JOIN_LINK_MARKER
+from tools.calendar.google_meet import generate_meet_link, GoogleMeetNotConfigured
 
 
 class OutlookCalendarCreator:
@@ -55,10 +57,13 @@ class OutlookCalendarCreator:
             ],
         }
 
-        # Auto-generate a real Microsoft Teams meeting and attach its join
-        # link to the event. Because the sender is included in `attendees`,
-        # Microsoft Graph emails them the calendar invite (with the Teams
-        # link baked in) and adds the event straight to their own calendar.
+        # Ask Microsoft to auto-generate a real Teams meeting. This only
+        # actually works on licensed work/school (Microsoft 365) accounts —
+        # personal @outlook.com / @hotmail.com / @live.com accounts silently
+        # ignore these fields, so we detect that below and fall back to a
+        # free Google Meet link instead. Because the sender is included in
+        # `attendees`, Microsoft Graph emails them the calendar invite and
+        # adds the event straight to their own calendar either way.
         if online_meeting:
             payload["isOnlineMeeting"] = True
             payload["onlineMeetingProvider"] = "teamsForBusiness"
@@ -68,10 +73,52 @@ class OutlookCalendarCreator:
             body=payload,
         )
 
+        if online_meeting and not self.get_join_url(response):
+            event_id = response.get("id")
+            fallback_url = ""
+            note = ""
+
+            try:
+                fallback_url = generate_meet_link(subject=subject, start=start, end=end)
+            except GoogleMeetNotConfigured as e:
+                note = str(e)
+            except Exception as e:
+                note = f"Video link could not be generated automatically ({e})."
+
+            if event_id and fallback_url:
+                new_body = (f"{body}\n\n" if body else "") + f"{JOIN_LINK_MARKER}\n{fallback_url}"
+                patch_body = {
+                    "body": {"contentType": "Text", "content": new_body},
+                    # Put the link in Location too — Outlook shows Location
+                    # prominently at the top of the event and most clients
+                    # auto-linkify it, which is as close as we can get to a
+                    # native "Join" button for a non-Microsoft provider.
+                    "location": {"displayName": fallback_url},
+                }
+                try:
+                    self.graph.patch(f"/me/events/{event_id}", patch_body)
+                except Exception:
+                    pass  # event still exists even if the body update fails
+
+                response["_fallback_join_url"] = fallback_url
+
+            elif event_id and note:
+                new_body = (f"{body}\n\n" if body else "") + note
+                try:
+                    self.graph.patch(
+                        f"/me/events/{event_id}",
+                        {"body": {"contentType": "Text", "content": new_body}},
+                    )
+                except Exception:
+                    pass
+
         return response
 
     @staticmethod
     def get_join_url(event_response: dict) -> str:
-        """Extracts the Teams join link from a created/fetched event, if any."""
-        online_meeting = (event_response or {}).get("onlineMeeting") or {}
-        return online_meeting.get("joinUrl", "")
+        """Real Teams link if Microsoft provisioned one, otherwise the Google Meet fallback."""
+        event_response = event_response or {}
+        online_meeting = event_response.get("onlineMeeting") or {}
+        if online_meeting.get("joinUrl"):
+            return online_meeting["joinUrl"]
+        return event_response.get("_fallback_join_url", "")

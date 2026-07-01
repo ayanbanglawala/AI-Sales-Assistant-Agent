@@ -48,12 +48,14 @@ def create_meeting(request):
         date = request.POST.get("date")
         time_ = request.POST.get("time")
         duration = int(request.POST.get("duration") or 30)
-        location = request.POST.get("location") or "Microsoft Teams"
+        location = request.POST.get("location") or "Online Meeting"
         attendees_raw = request.POST.get("attendees", "")
         attendees = [a.strip() for a in attendees_raw.split(",") if a.strip()]
 
         try:
             start = datetime.strptime(f"{date} {time_}", "%Y-%m-%d %H:%M")
+            import pytz
+            start = pytz.timezone("Asia/Kolkata").localize(start)
             end = start + timezone.timedelta(minutes=duration)
             agent_bridge.create_meeting_manually(subject, start, end, attendees, location)
             messages.success(request, f"Meeting '{subject}' scheduled.")

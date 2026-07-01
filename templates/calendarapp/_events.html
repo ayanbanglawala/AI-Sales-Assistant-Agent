@@ -13,7 +13,7 @@
         <p class="text-xs text-muted font-mono mt-0.5">{{ ev.start|date:"H:i" }}–{{ ev.end|date:"H:i" }}{% if ev.location %} · {{ ev.location }}{% endif %}</p>
         {% if ev.join_url %}
           <a href="{{ ev.join_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">
-            🔗 Join Teams meeting
+            🔗 Join meeting
           </a>
         {% endif %}
       </div>

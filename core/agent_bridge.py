@@ -57,6 +57,55 @@ def get_current_ms_profile():
     }
 
 
+def ensure_workspace_matches_account(signed_in_email):
+    """
+    This agent only ever represents ONE connected Outlook mailbox at a time.
+    If the account that just signed in is DIFFERENT from whichever account
+    this workspace's data (inbox, customers, calendar cache, activity log)
+    currently belongs to, wipe that stale data first — otherwise the new
+    account would see the previous account's emails, conversations and
+    meetings mixed in with its own. Signing back in with the SAME account
+    keeps its history intact.
+    """
+    from core.models import AgentRunState
+
+    state = AgentRunState.load()
+    signed_in_email = (signed_in_email or "").strip().lower()
+    previous_email = (state.connected_account_email or "").strip().lower()
+
+    if previous_email and signed_in_email and previous_email != signed_in_email:
+        reset_workspace_data(reason=f"switched from {previous_email} to {signed_in_email}")
+
+    state = AgentRunState.load()
+    state.connected_account_email = signed_in_email
+    state.save(update_fields=["connected_account_email"])
+
+
+def reset_workspace_data(reason=""):
+    """Wipes every mailbox-scoped table (NOT the knowledge base — those PDFs
+    are company-wide assets, not tied to a particular Outlook account)."""
+    from core.models import ProcessedEmail, Conversation, Message, CalendarEventCache, ActivityLog, AgentRunState
+
+    ProcessedEmail.objects.all().delete()
+    Message.objects.all().delete()
+    Conversation.objects.all().delete()
+    CalendarEventCache.objects.all().delete()
+    ActivityLog.objects.all().delete()
+
+    state = AgentRunState.load()
+    state.is_running = False
+    state.started_at = None
+    state.last_cycle_at = None
+    state.last_error = ""
+    state.total_emails_processed = 0
+    state.total_meetings_scheduled = 0
+    state.total_replies_sent = 0
+    state.save()
+
+    log_activity(f"Workspace reset for a new Outlook account{f' ({reason})' if reason else ''}.",
+                 level="warning", source="auth")
+
+
 def logout_outlook():
     _auth().logout()
 
@@ -161,6 +210,18 @@ def process_one_cycle():
 
             if action == "meeting_scheduled":
                 meetings += 1
+                join_url = result.get("join_url", "")
+                if join_url:
+                    kind = "Teams" if "teams.microsoft.com" in join_url else "Google Meet"
+                    log_activity(f"Meeting scheduled for '{email.subject}' with a {kind} link sent to {email.sender}.",
+                                 level="success")
+                else:
+                    log_activity(
+                        f"Meeting scheduled for '{email.subject}', but no video link could be "
+                        "attached — run 'python setup_google_meet.py' once from agent_core/ to "
+                        "enable automatic Google Meet links.",
+                        level="warning",
+                    )
             if answered:
                 replies += 1
                 record_message(convo, "out", f"RE: {email.subject}",
@@ -234,6 +295,21 @@ def send_custom_email(to, subject, body):
 # Calendar
 # ---------------------------------------------------------------------------
 
+def _aware(dt):
+    """Ensure a datetime is timezone-aware (IST = Asia/Kolkata).
+    Microsoft Graph returns datetimes in the timezone you specified when
+    creating the event, but they come back as naive Python objects after
+    JSON parsing. Django's USE_TZ=True requires every stored datetime to
+    be timezone-aware — this helper converts naive ones cleanly."""
+    if dt is None:
+        return dt
+    from django.utils.timezone import is_aware, make_aware
+    if is_aware(dt):
+        return dt
+    import pytz
+    return make_aware(dt, pytz.timezone("Asia/Kolkata"))
+
+
 def sync_calendar(top=50):
     from tools.calendar.read_calendar import OutlookCalendarReader
     from core.models import CalendarEventCache
@@ -245,15 +321,19 @@ def sync_calendar(top=50):
         CalendarEventCache.objects.update_or_create(
             event_id=ev.id,
             defaults=dict(
-                subject=ev.subject, start=ev.start, end=ev.end,
-                location=ev.location, organizer=ev.organizer, is_all_day=ev.is_all_day,
+                subject=ev.subject,
+                start=_aware(ev.start),
+                end=_aware(ev.end),
+                location=ev.location,
+                organizer=ev.organizer,
+                is_all_day=ev.is_all_day,
                 join_url=ev.join_url,
             ),
         )
     return CalendarEventCache.objects.filter(event_id__in=seen_ids).order_by("start")
 
 
-def create_meeting_manually(subject, start, end, attendees, location="Microsoft Teams"):
+def create_meeting_manually(subject, start, end, attendees, location="Online Meeting"):
     from tools.calendar.create_event import OutlookCalendarCreator
     from core.models import CalendarEventCache
 
@@ -264,8 +344,16 @@ def create_meeting_manually(subject, start, end, attendees, location="Microsoft 
     join_url = creator.get_join_url(event)
     CalendarEventCache.objects.update_or_create(
         event_id=event.get("id", f"manual-{start.isoformat()}"),
-        defaults=dict(subject=subject, start=start, end=end, location=location,
-                      organizer="", is_all_day=False, created_by_agent=False, join_url=join_url),
+        defaults=dict(
+            subject=subject,
+            start=_aware(start),
+            end=_aware(end),
+            location=location,
+            organizer="",
+            is_all_day=False,
+            created_by_agent=False,
+            join_url=join_url,
+        ),
     )
     log_activity(f"Meeting '{subject}' manually scheduled for {start.strftime('%d %b %Y %H:%M')}",
                  level="success", source="user")

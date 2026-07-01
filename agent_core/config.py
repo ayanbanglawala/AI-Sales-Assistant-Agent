@@ -58,10 +58,10 @@ LOG_FILE = str(BASE_DIR / "logs" / "agent.log")
 # Google Calendar Configuration
 # ===========================
 
-GOOGLE_CREDENTIALS_FILE = "credentials/credentials.json"
+GOOGLE_CREDENTIALS_FILE = str(BASE_DIR / "credentials" / "credentials.json")
 
-GOOGLE_TOKEN_FILE = "storage/google_token.json"
+GOOGLE_TOKEN_FILE = str(BASE_DIR / "storage" / "google_token.json")
 
 GOOGLE_CALENDAR_SCOPES = [
-    "https://www.googleapis.com/auth/calendar"
+    "https://www.googleapis.com/auth/calendar.events"
 ]

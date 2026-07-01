@@ -15,7 +15,7 @@ def _build_attendee_list(extracted_attendees, sender_email):
     "Ayan, Muzir"), which are not valid email addresses on their own, so we
     never want to pass raw names to Microsoft Graph. We always include the
     original sender's email — that's who asked for the meeting, so that's
-    who must receive the calendar invite (with the Teams link) and have it
+    who must receive the calendar invite (with the join link) and have it
     land on their own calendar.
     """
     attendees = []
@@ -102,7 +102,7 @@ class MeetingScheduler:
                     end=end,
                     attendees=_build_attendee_list(details.attendees, email.sender),
                     body=email.body_preview,
-                    location="Microsoft Teams",
+                    location="Online Meeting",
                 )
 
                 return {
@@ -141,7 +141,7 @@ class MeetingScheduler:
             end=end,
             attendees=_build_attendee_list(details.attendees, email.sender),
             body=email.body_preview,
-            location="Microsoft Teams",
+            location="Online Meeting",
         )
 
         return {

@@ -186,8 +186,27 @@ your agent without touching its core logic:
   calendar invite — with that Teams link in it — and the event lands on
   their own Outlook calendar automatically, no extra step needed. The
   confirmation email the agent sends also has the join link appended to the
-  body. The link shows up as "🔗 Join Teams meeting" on the Dashboard and
-  Calendar pages too.
+  body. The link shows up as "🔗 Join meeting" on the Dashboard and
+  Calendar pages too, and the Calendar page shows a green **Join** button
+  10 minutes before each meeting starts (through to when it ends).
+
+* **Free fallback video link for personal Microsoft accounts** — real Teams
+  meetings only work if the connected Outlook account is a *licensed
+  work/school Microsoft 365 account*. Personal accounts (`@outlook.com`,
+  `@hotmail.com`, `@live.com`) silently can't have a Teams meeting attached
+  via the API — Microsoft just creates a plain event with no link, no error.
+  `agent_core/tools/calendar/google_meet.py` detects this (no `joinUrl`
+  came back from Graph) and instead generates a real **Google Meet** link —
+  works with any free personal Gmail account. It's embedded into the event
+  body (so it's visible right inside Outlook too, and set as the event's
+  Location for extra visibility) and re-extracted automatically whenever the
+  calendar is synced again. **One-time setup required** — see §10 below.
+  Note: Outlook only shows its native blue "Join" button for Teams/Skype
+  meetings; for Google Meet the link is a regular clickable hyperlink in
+  the event body/location instead — there's no way to fake Microsoft's
+  native button for a non-Microsoft provider. The Dashboard and Calendar
+  pages in this app, however, render a real **Join** button for either link
+  type, appearing 10 minutes before start through to the meeting's end.
 
 ---
 
@@ -235,3 +254,87 @@ AZURE_TENANT_ID="common"
 
 Nothing else is required. `DJANGO_SECRET_KEY` / `DJANGO_DEBUG` are optional —
 sane defaults are used if you don't add them.
+
+---
+
+## 10. One-time Google Meet setup (free)
+
+Real Teams meetings only work on licensed Microsoft 365 work/school
+accounts. To get a real, joinable video link on personal Outlook accounts
+too, the agent uses Google Meet instead — but Google still requires the
+link to be minted through a real Google Calendar event (you can't fabricate
+a meet.google.com code the way you could with a generic room name). This is
+a **one-time** setup, using any free Gmail account:
+
+1. Go to **[console.cloud.google.com](https://console.cloud.google.com/)** →
+   create a project (any name).
+2. **APIs & Services → Library** → search **"Google Calendar API"** → Enable.
+3. **APIs & Services → OAuth consent screen** → choose **External** → fill in
+   an app name/email → you can leave it in "Testing" mode and just add your
+   own Gmail address under **Test users**.
+4. **APIs & Services → Credentials → Create Credentials → OAuth client ID**
+   → Application type: **Desktop app** → Create → **Download JSON**.
+5. Save that downloaded file as exactly:
+   ```
+   agent_core/credentials/credentials.json
+   ```
+6. From a terminal, run **once**:
+   ```bash
+   cd agent_core
+   python setup_google_meet.py
+   ```
+   This opens your browser — sign in with any Gmail account and approve
+   calendar access. It saves a token to
+   `agent_core/storage/google_token.json`. You never have to run this again
+   unless you delete that file or revoke access.
+
+After this, every meeting the agent books on a personal Outlook account
+automatically gets a real Google Meet link — no further setup, no API key
+in `.env`, nothing in the UI.
+
+If you skip this setup, meetings still get created and the sender still
+gets the calendar invite — there just won't be a video link attached, and
+the Activity Log will show a warning explaining exactly what to do.
+
+---
+
+## 11. All AI prompts live in one file
+
+Every prompt sent to the AI (email classification, meeting-detail
+extraction, all 4 reply-writing styles, and the knowledge-base Q&A prompt)
+lives in a single file:
+
+```
+agent_core/prompts.py
+```
+
+Each one is a clearly-named, clearly-commented constant — to change how the
+agent classifies emails, writes a meeting confirmation, or answers
+knowledge-base questions, edit the matching constant in that one file. You
+never need to hunt through `classifier.py`, `extractor.py`,
+`reply_generator.py`, or `answer_generator.py` — they just import from here.
+
+---
+
+## 12. Switching Outlook accounts (data isolation)
+
+This agent represents **one** connected Outlook mailbox at a time. Two
+things make sure switching accounts is clean:
+
+* **Auth fix** — `agent_core/tools/outlook/auth.py`'s `logout()` had a bug
+  where it replaced the in-memory token cache object instead of clearing
+  the one MSAL's `PublicClientApplication` actually held a reference to —
+  meaning the *old* account's token could still silently be reused for
+  Graph calls after "logging out". Fixed: `logout()` now explicitly removes
+  every account from the cache MSAL is actually using
+  (`self.app.remove_account(...)`), so a fresh sign-in starts completely
+  clean at the Microsoft Graph level.
+* **Workspace data isolation** — `core/agent_bridge.ensure_workspace_matches_account()`
+  runs on every successful sign-in. If the account that just signed in is
+  **different** from whichever account the current Inbox/Customers/Calendar/
+  Activity Log data belongs to, all of that mailbox-scoped data is wiped
+  automatically before the new account's data starts populating — so you
+  never see one account's emails or customers while signed in as another.
+  Signing back in with the **same** account keeps its history intact. Your
+  uploaded knowledge-base PDFs are untouched either way — those are company
+  assets, not tied to a particular mailbox.

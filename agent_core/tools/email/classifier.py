@@ -2,6 +2,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_mistralai import ChatMistralAI
 
 from config import MISTRAL_API_KEY
+from prompts import CLASSIFIER_SYSTEM_PROMPT, CLASSIFIER_HUMAN_PROMPT
 from tools.email.models import Email, EmailDecision
 
 
@@ -19,54 +20,8 @@ class EmailClassifier:
 
         self.prompt = ChatPromptTemplate.from_messages(
             [
-                (
-                    "system",
-                    """
-You are an AI Sales Assistant.
-
-Your task is to classify sales emails.
-
-Possible categories:
-
-- meeting_request
-- sales_inquiry
-- faq
-- follow_up
-- spam
-- other
-
-Rules:
-
-1. If customer wants to schedule a meeting
-→ requires_meeting=True
-
-2. If email asks company/product/policy questions
-→ requires_rag=True
-
-3. If sender expects response
-→ requires_reply=True
-
-Always provide:
-
-- category
-- priority
-- summary
-- requires_reply
-- requires_meeting
-- requires_rag
-- confidence
-                    """,
-                ),
-                (
-                    "human",
-                    """
-Subject:
-{subject}
-
-Body:
-{body}
-                    """,
-                ),
+                ("system", CLASSIFIER_SYSTEM_PROMPT),
+                ("human", CLASSIFIER_HUMAN_PROMPT),
             ]
         )
 

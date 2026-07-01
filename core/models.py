@@ -13,6 +13,12 @@ class AgentRunState(models.Model):
     total_meetings_scheduled = models.IntegerField(default=0)
     total_replies_sent = models.IntegerField(default=0)
 
+    # The Outlook account this workspace's data (inbox, customers, calendar,
+    # activity log) currently belongs to. Used to detect "a different
+    # Microsoft account just signed in" so stale data from a previous
+    # account never leaks into the new one.
+    connected_account_email = models.EmailField(blank=True, default="")
+
     @classmethod
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)

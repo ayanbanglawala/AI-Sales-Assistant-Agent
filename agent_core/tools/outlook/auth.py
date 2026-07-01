@@ -152,9 +152,17 @@ class OutlookAuth:
 
     def logout(self):
 
-        self._access_token = None
+        # IMPORTANT: don't just swap self.cache for a fresh empty object —
+        # self.app (MSAL's PublicClientApplication) keeps its own internal
+        # reference to the ORIGINAL cache instance, so replacing the
+        # attribute here would leave self.app still silently reusing the
+        # old account's cached/refreshable token on every Graph call after
+        # "logout". Instead, remove every account from the cache object
+        # self.app is actually using.
+        for account in self.app.get_accounts():
+            self.app.remove_account(account)
 
-        self.cache = msal.SerializableTokenCache()
+        self._access_token = None
 
         if os.path.exists(TOKEN_CACHE_FILE):
             os.remove(TOKEN_CACHE_FILE)

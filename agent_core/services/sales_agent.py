@@ -117,7 +117,7 @@ class SalesAgent:
                 if join_url:
                     reply.body = (
                         f"{reply.body}\n\n"
-                        "Join Microsoft Teams Meeting:\n"
+                        "Join the meeting:\n"
                         f"{join_url}"
                     )
 

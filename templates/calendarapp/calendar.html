@@ -63,7 +63,7 @@ function renderEvents(events) {
             ${status === "live" ? "Join now — meeting is live" : "Join — starting soon"}
           </a>`;
       } else if (e.join_url) {
-        joinBlock = `<a href="${e.join_url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">🔗 Teams link (join button appears 10 min before start)</a>`;
+        joinBlock = `<a href="${e.join_url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-medium mt-1" style="color:var(--accent)">🔗 Meeting link (join button appears 10 min before start)</a>`;
       }
 
       html += `

@@ -52,6 +52,8 @@ def ms_callback(request):
     request.session["ms_user_name"] = profile["name"]
     request.session["ms_user_email"] = profile["email"]
 
+    agent_bridge.ensure_workspace_matches_account(profile["email"])
+
     agent_bridge.log_activity(f"{profile['name']} signed in via Microsoft.", level="success", source="auth")
     messages.success(request, f"Welcome, {profile['name'].split(' ')[0]}!")
     return redirect("dashboard:home")

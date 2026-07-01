@@ -1,6 +1,7 @@
 # --- Web UI ---
 Django>=5.0,<6.1
 python-dotenv
+pytz
 
 # --- Microsoft Graph auth ---
 msal

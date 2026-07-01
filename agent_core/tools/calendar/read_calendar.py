@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from tools.calendar.models import CalendarEvent
+from tools.calendar.meeting_links import extract_join_link_from_text
 from tools.outlook.graph import GraphClient
 
 
@@ -48,7 +49,8 @@ class OutlookCalendarReader:
                 "organizer,"
                 "isAllDay,"
                 "isOnlineMeeting,"
-                "onlineMeeting"
+                "onlineMeeting,"
+                "body"
             ),
         }
 
@@ -68,6 +70,12 @@ class OutlookCalendarReader:
             end_dt = self._parse_datetime(
                 event["end"]["dateTime"]
             )
+
+            join_url = (event.get("onlineMeeting") or {}).get("joinUrl", "")
+            if not join_url:
+                join_url = extract_join_link_from_text(
+                    (event.get("body") or {}).get("content", "")
+                )
 
             events.append(
 
@@ -105,7 +113,7 @@ class OutlookCalendarReader:
                         False,
                     ),
 
-                    join_url=(event.get("onlineMeeting") or {}).get("joinUrl", ""),
+                    join_url=join_url,
                 )
 
             )
