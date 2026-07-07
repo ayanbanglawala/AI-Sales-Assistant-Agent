@@ -12,6 +12,10 @@ urlpatterns = [
     path("knowledge/", include("knowledge.urls")),
     path("activity/", include("activity.urls")),
     path("customers/", include("customers.urls")),
+    path("drafts/", include("drafts.urls")),
+    path("analytics/", include("analytics.urls")),
+    path("quotations/", include("quotations.urls")),
+    path("settings/", include("workspace.urls")),
 ]
 
 if settings.DEBUG:

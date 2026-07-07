@@ -14,6 +14,7 @@ from prompts import (
     REPLY_GENERAL_HUMAN_PROMPT,
 )
 from tools.email.models import Email, EmailReply
+from tools.email.name_helpers import agent_display_name, sender_first_name
 
 
 def _company_name():
@@ -21,27 +22,6 @@ def _company_name():
         return dj_settings.COMPANY_NAME
     except Exception:
         return "Nxvora"
-
-
-def _agent_name():
-    """Best effort: reads the signed-in user's display name from the MSAL
-    token cache so the AI signs emails with the real user's name."""
-    try:
-        from tools.outlook.auth import auth_instance
-        acct = auth_instance.current_account()
-        if acct:
-            return acct.get("name") or acct.get("username") or "Sales Team"
-    except Exception:
-        pass
-    return "Sales Team"
-
-
-def _first_name(full_name: str) -> str:
-    """Returns the first word of a full name, capitalised, defaulting to
-    'there' if the name is blank (so emails read 'Hi there,' not 'Hi ,'."""
-    if not full_name or not full_name.strip():
-        return "there"
-    return full_name.strip().split()[0].capitalize()
 
 
 class ReplyGenerator:
@@ -57,9 +37,9 @@ class ReplyGenerator:
 
     def _base_vars(self, sender_name: str = "") -> dict:
         return {
-            "agent_name": _agent_name(),
+            "agent_name": agent_display_name(),
             "company_name": _company_name(),
-            "sender_name": _first_name(sender_name),
+            "sender_name": sender_first_name(sender_name),
         }
 
     def generate_meeting_confirmation(self, email: Email, meeting_start, meeting_end):
@@ -111,4 +91,36 @@ class ReplyGenerator:
             **self._base_vars(email.sender_name),
             "subject": email.subject,
             "body":    email.body or email.body_preview,
+        })
+
+
+    def generate_past_time_reply(self, email, requested_time: str):
+        from prompts import REPLY_PAST_TIME_SYSTEM_PROMPT, REPLY_PAST_TIME_HUMAN_PROMPT
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", REPLY_PAST_TIME_SYSTEM_PROMPT),
+            ("human",  REPLY_PAST_TIME_HUMAN_PROMPT),
+        ])
+        chain = prompt | self.generator
+        return chain.invoke({
+            **self._base_vars(email.sender_name),
+            "body":           email.body or email.body_preview,
+            "requested_time": requested_time,
+        })
+
+    def generate_slot_proposal(self, email: Email, reason: str, options: str):
+        """Offer the customer a short list of available time slots and ask them
+        to reply choosing one. ``reason`` explains why we're proposing (no time
+        given / requested time passed / busy / holiday / outside hours);
+        ``options`` is the pre-formatted, one-per-line list of offered slots."""
+        from prompts import REPLY_PROPOSE_SLOTS_SYSTEM_PROMPT, REPLY_PROPOSE_SLOTS_HUMAN_PROMPT
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", REPLY_PROPOSE_SLOTS_SYSTEM_PROMPT),
+            ("human",  REPLY_PROPOSE_SLOTS_HUMAN_PROMPT),
+        ])
+        chain = prompt | self.generator
+        return chain.invoke({
+            **self._base_vars(email.sender_name),
+            "body":    email.body or email.body_preview,
+            "reason":  reason,
+            "options": options,
         })

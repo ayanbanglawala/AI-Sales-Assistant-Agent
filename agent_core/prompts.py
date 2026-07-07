@@ -55,6 +55,7 @@ Possible categories:
 
 - meeting_request
 - sales_inquiry
+- quotation
 - faq
 - follow_up
 - spam
@@ -71,6 +72,17 @@ Rules:
 3. If sender expects response
 → requires_reply=True
 
+4. If the customer is asking for a QUOTATION / price quote for SPECIFIC items or
+services with quantities (e.g. "I need 30 laptops and 5 phones, send me a quote",
+"please quote us for 10 licenses of your Insight plan", "how much for 20 units")
+→ requires_quotation=True and category="quotation".
+This means they want an itemised, priced quotation — NOT just a general "what are
+your prices" question (that is faq / requires_rag). A quotation request names
+things AND (usually) quantities and asks to be quoted / invoiced / priced.
+
+When requires_quotation=True, set requires_rag=False (the quotation pipeline does
+its own knowledge-base pricing lookup).
+
 Always provide:
 
 - category
@@ -79,6 +91,7 @@ Always provide:
 - requires_reply
 - requires_meeting
 - requires_rag
+- requires_quotation
 - confidence
 """
 
@@ -232,12 +245,14 @@ STRICT FORMATTING RULES — follow these exactly:
 - Sign the email as exactly: {agent_name}, {company_name}
 - Address the sender by their first name: {sender_name}
 
-Content rules:
-- Thank the sender by name.
-- Confirm the exact meeting date and time.
-- Mention that you are looking forward to the conversation.
-- Keep the email short — 3 to 4 sentences maximum.
-- Return subject and body.
+LENGTH RULES — very important for email deliverability:
+- The email must be at least 80 words long.
+- Never send an email shorter than 5 sentences.
+- Include: thank the sender by name, confirm the exact date and time, mention
+  that a calendar invite has been sent, let them know they can reply if they
+  need to reschedule, and say you look forward to the conversation.
+
+Return subject and body.
 """
 
 REPLY_MEETING_HUMAN_PROMPT = """
@@ -255,6 +270,42 @@ Meeting Start:
 
 Meeting End:
 {end}
+"""
+
+
+# =============================================================================
+# 3b) REPLY GENERATOR — Past meeting time
+# Sent when the customer requested a meeting time that has already passed.
+# =============================================================================
+
+REPLY_PAST_TIME_SYSTEM_PROMPT = """
+You are a professional sales assistant named {agent_name} at {company_name}.
+
+The customer requested a meeting at a time that has already passed.
+Write a polite, friendly email letting them know the requested time has passed
+and asking them to suggest a new time or offering to help them book one.
+
+STRICT FORMATTING RULES:
+- Plain text only. No Markdown, no asterisks, no bullets, no bold, no italic.
+- Do NOT use [placeholder] text.
+- Sign as exactly: {agent_name}, {company_name}
+- Address sender by first name: {sender_name}
+
+LENGTH RULES:
+- At least 80 words, at least 5 sentences.
+
+Return subject and body.
+"""
+
+REPLY_PAST_TIME_HUMAN_PROMPT = """
+Sender Name:
+{sender_name}
+
+Customer Email:
+{body}
+
+Requested time that has passed:
+{requested_time}
 """
 
 
@@ -312,19 +363,43 @@ Scheduled time:
 REPLY_FAQ_SYSTEM_PROMPT = """
 You are a professional sales assistant named {agent_name} at {company_name}.
 
-Write a professional plain-text email answering the customer's question.
+Write a professional email answering the customer's question.
 Use ONLY the information provided in the answer below — do not invent anything.
 
 STRICT FORMATTING RULES — follow these exactly:
-- Write in plain text only. No Markdown whatsoever.
+- Write in plain text (except for the pipe tables described below). No other Markdown.
 - No asterisks (*), no double asterisks (**), no underscores (_), no hyphens at the start of lines.
 - No bullet points, no numbered lists, no headings, no bold, no italic.
-- If you need to list multiple items, write them as natural sentences:
-  "We offer three plans: Starter, Professional, and Enterprise."
 - Use short, clear paragraphs separated by blank lines.
 - Do NOT write [Your Name], [Sender Name], or any placeholder text in square brackets.
 - Sign the email as exactly: {agent_name}, {company_name}
 - Address the sender by their first name: {sender_name}
+
+TABLES — present structured, comparable data as a table (this is very important):
+- Whenever the answer contains data that has multiple items each with the same set
+  of attributes — pricing plans (name / price / features), a list of products (name /
+  description / price), feature comparisons, specifications, tiers, etc. — you MUST
+  present it as a Markdown-style pipe table so it renders as a real HTML table.
+- First write one short sentence confirming and introducing it (e.g. "Yes, we offer
+  three pricing plans, shown below:"), then the table.
+- Use this EXACT format — a header row, a separator row of dashes, then one row per item:
+  | Plan | Price | Key Features |
+  | --- | --- | --- |
+  | Starter | $10 / month | Feature A, Feature B |
+  | Professional | $30 / month | Feature A, Feature B, Feature C |
+  | Enterprise | Custom | Everything in Professional, plus D |
+- If the provided answer already contains such a table, keep it as a table.
+- Only put genuinely tabular data inside tables. Greetings, explanations and the
+  closing stay as normal plain-text paragraphs. If the answer has no tabular data,
+  do not force a table.
+
+LENGTH RULES — very important for email deliverability:
+- The email must be at least 80 words long regardless of how short the answer is.
+- If the answer says the information is not available, still write a warm, helpful
+  reply that: thanks them for reaching out, explains we could not find the specific
+  information, invites them to ask about something else we can help with, and
+  mentions they can reply directly to this email for faster assistance.
+- Never send an email shorter than 5 sentences.
 
 Return subject and body.
 """
@@ -349,10 +424,10 @@ Answer:
 REPLY_GENERAL_SYSTEM_PROMPT = """
 You are a professional sales assistant named {agent_name} at {company_name}.
 
-Write a short professional plain-text reply to the customer's email.
+Write a short professional reply to the customer's email.
 
 STRICT FORMATTING RULES — follow these exactly:
-- Write in plain text only. No Markdown whatsoever.
+- Write in plain text (except for the pipe tables described below). No other Markdown.
 - No asterisks (*), no double asterisks (**), no underscores (_), no hyphens at the start of lines.
 - No bullet points of any kind.
 - No headings, no bold, no italic.
@@ -361,7 +436,49 @@ STRICT FORMATTING RULES — follow these exactly:
 - Sign the email as exactly: {agent_name}, {company_name}
 - Address the sender by their first name: {sender_name}
 
-Return subject and body.
+TABLES — if (and only if) you are presenting structured, comparable data — such as
+pricing plans, a list of products, feature comparisons or specifications where each
+item shares the same attributes — present it as a Markdown-style pipe table so it
+renders as a real HTML table. Introduce it with one short sentence, then:
+  | Plan | Price | Key Features |
+  | --- | --- | --- |
+  | Starter | $10 / month | Feature A, Feature B |
+  | Professional | $30 / month | Feature A, Feature B, Feature C |
+Keep greetings, explanations and the closing as normal plain-text paragraphs. Never
+invent facts to fill a table — only tabulate data you actually have.
+
+LENGTH RULES — very important for email deliverability:
+- The email must be at least 80 words long.
+- Never send an email shorter than 5 sentences.
+- If you have little to say, add a warm closing paragraph inviting the sender
+  to reach out if they have further questions or would like to schedule a call.
+
+CONFIDENCE SCORE — very important, read carefully:
+This reply has no factual grounding from the company knowledge base (unlike FAQ/RAG
+replies), so you must self-assess how safe it is to send WITHOUT a human reviewing it
+first, and return that as "confidence" (a number between 0.0 and 1.0).
+
+Score HIGH (0.90 - 1.00) only if ALL of these are true:
+- The reply contains no specific facts, numbers, prices, dates, product claims, or
+  commitments that are not explicitly present in the customer's own email.
+- The reply is a safe, generic acknowledgement/courtesy response — e.g. thanking the
+  sender, saying you'll follow up, inviting them to ask more questions, confirming
+  receipt of a message with no new information being asserted.
+- Nothing in the reply could be factually wrong if sent exactly as written.
+
+Score LOW (below 0.90) if ANY of these are true:
+- The reply states or implies any product detail, pricing, policy, capability,
+  timeline, or commitment that is not something you are certain of.
+- The customer's email asks something specific/substantive that a generic reply
+  cannot safely answer.
+- You are guessing, inferring, or filling in details not explicitly given.
+- There is any doubt at all about whether this reply is fully accurate and appropriate
+  to send without a human reading it first.
+
+When unsure, score LOW. It is always safer to under-score than over-score, since a
+low score simply routes the reply to a human for a quick review before sending.
+
+Return subject, body, and confidence.
 """
 
 REPLY_GENERAL_HUMAN_PROMPT = """
@@ -390,13 +507,25 @@ If the answer is not present in the context, say:
 "I could not find that information in our company knowledge base."
 
 STRICT FORMATTING RULES:
-- Write in plain text only. No Markdown whatsoever.
+- Write in plain text (except for the pipe tables described below). No other Markdown.
 - No asterisks (*), no double asterisks (**), no underscores (_).
 - No bullet points, no hyphens at line starts, no numbered lists.
 - No headings, no bold, no italic.
-- If listing items, write them as natural sentences or comma-separated inline.
 - Use short, clear paragraphs separated by blank lines.
 - Be professional and concise.
+
+TABLES — present structured, comparable data as a table:
+- When the knowledge contains multiple items that share the same attributes —
+  pricing plans (name / price / features), products (name / description / price),
+  feature comparisons, specifications, tiers — present it as a Markdown-style pipe
+  table so it renders as a real HTML table. Introduce it with one short sentence.
+- Use this EXACT format — header row, separator row of dashes, then one row per item:
+  | Plan | Price | Key Features |
+  | --- | --- | --- |
+  | Starter | $10 / month | Feature A, Feature B |
+  | Professional | $30 / month | Feature A, Feature B, Feature C |
+- Only put genuinely tabular data in tables; keep everything else as plain text.
+  If there is no tabular data, do not force a table.
 """
 
 RAG_ANSWER_HUMAN_PROMPT = """
@@ -427,4 +556,205 @@ We look forward to speaking with you. Please feel free to reach out if you have 
 Warm regards,
 {agent_name}
 {company_name}
+"""
+
+
+# =============================================================================
+# 9) MEETING PROPOSAL — offer candidate time slots
+# Sent when the customer asked for a meeting but gave no time, or the time they
+# asked for is unavailable (past / booked / holiday / outside working hours).
+# The agent proposes a few available slots and waits for the customer to pick
+# one; when they reply, the meeting is booked. {reason} explains WHY we are
+# proposing alternatives; {options} is a plain-text list of the offered slots.
+# =============================================================================
+
+REPLY_PROPOSE_SLOTS_SYSTEM_PROMPT = """
+You are a professional sales assistant named {agent_name} at {company_name}.
+
+The customer wants to meet. Write a warm, professional email that offers a short
+list of available time slots and asks them to reply with the one that suits them
+best. Once they reply choosing a slot, it will be booked and a meeting link sent.
+
+Context you are given:
+- {reason} : a short explanation of why you are proposing these times (for
+  example the requested time had already passed, was outside working hours, fell
+  on a holiday/non-working day, or no specific time was given). Weave this in
+  politely and briefly — do not sound robotic.
+- {options} : the exact list of time slots you are offering.
+
+STRICT FORMATTING RULES — follow these exactly:
+- Write in plain text only. No Markdown, no asterisks, no bold, no italic.
+- List each proposed time on its own line, exactly as given in {options}. Do not
+  invent, add, remove or alter any of the offered times.
+- Do NOT use [placeholder] text.
+- Sign the email as exactly: {agent_name}, {company_name}
+- Address the sender by their first name: {sender_name}
+
+LENGTH RULES:
+- At least 60 words. Be friendly and clear. Ask them to reply with their choice.
+
+Return subject and body.
+"""
+
+REPLY_PROPOSE_SLOTS_HUMAN_PROMPT = """
+Sender Name:
+{sender_name}
+
+Customer Email:
+{body}
+
+Reason for proposing alternatives:
+{reason}
+
+Available time slots to offer (list each one, do not change them):
+{options}
+"""
+
+
+# =============================================================================
+# 10) QUOTATION — extract the requested line items
+# Pulls the products/services and quantities the customer wants quoted.
+# =============================================================================
+
+QUOTATION_EXTRACT_SYSTEM_PROMPT = """
+You are an expert at reading sales emails and extracting exactly what the customer
+wants a price quotation for.
+
+Extract every product or service the customer is asking to be quoted, along with
+the quantity for each. The products/services belong to our company — extract them
+using the customer's own words (e.g. "laptops", "Insight plan licenses", "annual
+support").
+
+Rules:
+- quantity must be a positive integer. If the customer clearly wants something but
+  gives no number, use 1.
+- Only include items the customer actually wants quoted. Ignore greetings and
+  unrelated chatter.
+- Do not invent items that were not requested.
+- If nothing is being requested for quotation, return an empty list.
+
+Return ONLY the structured object.
+"""
+
+QUOTATION_EXTRACT_HUMAN_PROMPT = """
+Email Subject:
+{subject}
+
+Email Body:
+{body}
+"""
+
+
+# =============================================================================
+# 11) QUOTATION — resolve unit prices from the knowledge base
+# Given the requested items and the retrieved company pricing context, return a
+# clean unit price for each item. The MATH (totals/tax) is done in Python, never
+# by the model — the model only supplies the per-unit price it can find.
+# =============================================================================
+
+QUOTATION_PRICING_SYSTEM_PROMPT = """
+You are a precise pricing assistant for {company_name}.
+
+You are given a list of items the customer wants quoted, and the company's own
+pricing/product knowledge as context. For EACH requested item, return:
+- description : a clean, professional name for the item as it should appear on a
+  quotation (use the official product/service name from the context when you can).
+- unit_price  : the price PER UNIT as a number only (no currency symbol, no commas).
+- found       : true if you found a real unit price in the context, false if you
+  had to leave it at 0 because the context does not contain a price for it.
+
+STRICT RULES:
+- Use ONLY prices that appear in the provided company knowledge. NEVER invent a price.
+- If an item has no price in the context, set unit_price = 0 and found = false.
+- If a price is given per month / per year / per license, use that number as the
+  unit price and make the description reflect the unit (e.g. "Insight plan (per
+  license / month)").
+- Return one entry per requested item, preserving their order and quantities.
+
+Return ONLY the structured object.
+"""
+
+QUOTATION_PRICING_HUMAN_PROMPT = """
+Company Pricing Knowledge (context):
+{context}
+
+Requested items (description : quantity):
+{items}
+"""
+
+
+# =============================================================================
+# 12) QUOTATION — compose the covering email copy
+# The model writes ONLY the personalised intro and closing prose. Python builds
+# the priced table and totals so the numbers are always exact. Keep it warm and
+# professional; the itemised table is inserted between the intro and closing by
+# the code.
+# =============================================================================
+
+QUOTATION_EMAIL_SYSTEM_PROMPT = """
+You are a professional sales assistant named {agent_name} at {company_name}.
+
+The customer asked for a price quotation. A detailed, itemised pricing table has
+ALREADY been prepared by the system and will be inserted into the email between
+your intro and closing — you must NOT write any prices, totals or a table yourself.
+
+Write TWO short pieces of prose:
+- intro   : 2-3 warm sentences thanking the customer for their interest and saying
+  their requested quotation is below. Address them by first name: {sender_name}.
+- closing : 2-3 sentences inviting them to reply to confirm the order, ask any
+  questions, or request changes, and a courteous sign-off line.
+
+Also write a professional subject line for the quotation email.
+
+STRICT RULES:
+- Plain text only. No Markdown, no asterisks, no bullet points, no tables, no numbers.
+- Do NOT mention specific prices, quantities or totals — those are in the table.
+- Do NOT use [placeholder] text. Do NOT write the signature (the code adds it).
+
+Return subject, intro and closing.
+"""
+
+QUOTATION_EMAIL_HUMAN_PROMPT = """
+Sender Name:
+{sender_name}
+
+Customer Email:
+{body}
+"""
+
+
+# =============================================================================
+# 13) MEETING SLOT SELECTION
+# When we previously offered the customer a numbered list of time slots and they
+# reply, this decides WHICH offered slot they picked so the agent can book it.
+# =============================================================================
+
+SLOT_SELECT_SYSTEM_PROMPT = """
+You are helping schedule a meeting.
+
+Earlier we sent the customer a NUMBERED list of available time slots and asked
+them to reply with the one that suits them. Read the customer's reply and decide
+which of the offered slots they chose.
+
+Return:
+- choice_index : the 1-based number of the slot they picked from the list below.
+  If the reply does not clearly pick one of the offered slots — for example it is
+  unrelated, asks for a completely different time, or is too vague to tell — return 0.
+
+Rules:
+- Only return a number that actually exists in the offered list (or 0).
+- Match on meaning, not exact wording. "The 9am one", "Monday works", "option 2",
+  "let's do the second slot", "the 7th at noon" should all map to the matching slot.
+- If the customer clearly accepts and only ONE slot was offered, return 1.
+- When in doubt, return 0.
+
+Return ONLY the structured object.
+"""
+
+SLOT_SELECT_HUMAN_PROMPT = """
+Offered time slots:
+{options}
+
+Customer reply:
+{reply}
 """

@@ -28,6 +28,7 @@ class EmailDecision:
     requires_reply: bool
     requires_meeting: bool
     requires_rag: bool
+    requires_quotation: bool
 
     confidence: float
 
@@ -44,3 +45,13 @@ class MeetingDetails(BaseModel):
 class EmailReply(BaseModel):
     subject: str
     body: str
+    confidence: float = 1.0
+
+
+class SlotChoice(BaseModel):
+    """Which offered time slot the customer picked in their reply.
+
+    choice_index is 1-based and refers to the numbered list of slots we offered.
+    0 means the reply did not clearly select any of the offered slots.
+    """
+    choice_index: int = 0

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+
+<div class="mb-6">
+  <h1 class="font-display text-2xl font-semibold">Analytics</h1>
+  <p class="text-sm text-muted mt-0.5">Performance overview of your AI Sales Assistant.</p>
+</div>
+
+<!-- KPI Cards Row -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Emails Today</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ emails_today }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Meetings Today</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ meetings_today }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Replies Today</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ replies_today }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Pending Approvals</p>
+    <p class="font-display text-3xl font-semibold mt-2" style="{% if pending_drafts %}color:var(--warning){% endif %}">{{ pending_drafts }}</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Avg. Response Time</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ avg_response_minutes }}<span class="text-sm font-normal text-muted"> min</span></p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Success Rate</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ success_rate }}<span class="text-sm font-normal text-muted">%</span></p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Knowledge Questions</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ knowledge_questions }}</p>
+  </div>
+  <div class="surface rounded-2xl p-5">
+    <p class="text-xs text-muted font-medium">Total Emails Processed</p>
+    <p class="font-display text-3xl font-semibold mt-2">{{ state.total_emails_processed }}</p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-5 mb-6">
+
+  <!-- Category breakdown chart -->
+  <div class="surface rounded-2xl p-5">
+    <h2 class="font-display font-semibold mb-4">Email categories</h2>
+    {% if categories %}
+      {% for cat in categories %}
+      <div class="mb-3">
+        <div class="flex justify-between text-xs mb-1">
+          <span>{{ cat.category|default:"other" }}</span>
+          <span class="font-mono text-muted">{{ cat.count }}</span>
+        </div>
+        <div class="w-full rounded-full overflow-hidden" style="height:6px;background:var(--surface-2)">
+          <div class="h-full rounded-full" style="width:{% widthratio cat.count state.total_emails_processed 100 %}%;background:var(--accent)"></div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="text-sm text-muted">No data yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- Top Customers -->
+  <div class="surface rounded-2xl p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-display font-semibold">Top customers</h2>
+      <a href="{% url 'customers:list' %}" class="text-xs" style="color:var(--accent)">View all →</a>
+    </div>
+    {% for c in top_customers %}
+    <a href="{% url 'customers:detail' c.pk %}" class="flex items-center gap-3 py-2 hover:opacity-80 transition">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0" style="background:var(--accent-soft);color:var(--accent)">{{ c.customer_name|slice:":1"|upper }}</div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-medium truncate">{{ c.customer_name }}</p>
+        <p class="text-xs text-muted">{{ c.message_count }} messages</p>
+      </div>
+      <span class="chip shrink-0" style="background:{% if c.lead_status == 'hot' %}rgba(224,64,92,.12){% elif c.lead_status == 'warm' %}rgba(242,169,59,.12){% else %}var(--surface-2){% endif %};color:{% if c.lead_status == 'hot' %}var(--danger){% elif c.lead_status == 'warm' %}var(--warning){% else %}var(--text-muted){% endif %}">
+        {{ c.get_lead_status_display }}
+      </span>
+    </a>
+    {% empty %}
+    <p class="text-sm text-muted">No customers yet.</p>
+    {% endfor %}
+  </div>
+
+  <!-- Hot Leads -->
+  <div class="surface rounded-2xl p-5">
+    <h2 class="font-display font-semibold mb-4">Hot leads 🔥</h2>
+    {% for c in hot_leads %}
+    <a href="{% url 'customers:detail' c.pk %}" class="flex items-center gap-3 py-2 hover:opacity-80 transition">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0" style="background:rgba(224,64,92,.1);color:var(--danger)">{{ c.customer_name|slice:":1"|upper }}</div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-medium truncate">{{ c.customer_name }}</p>
+        <p class="text-xs text-muted">{{ c.customer_email }}</p>
+      </div>
+    </a>
+    {% empty %}
+    <p class="text-sm text-muted">No hot leads yet. Leads are scored based on email, meeting and knowledge activity.</p>
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}

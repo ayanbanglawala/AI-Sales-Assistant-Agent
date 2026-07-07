@@ -41,6 +41,10 @@ INSTALLED_APPS = [
     "knowledge",
     "activity",
     "customers",
+    "drafts",
+    "analytics",
+    "quotations",
+    "workspace",
 ]
 
 MIDDLEWARE = [
@@ -114,8 +118,12 @@ MS_REDIRECT_PATH = "/accounts/microsoft/callback/"
 # This is intentionally controlled in code only (not exposed in the UI),
 # per product requirement. Change this value to tune the polling speed.
 AGENT_CHECK_INTERVAL_SECONDS = 60
-
 # Minutes before a meeting starts that a reminder notification should fire.
 MEETING_REMINDER_MINUTES = 15
+
+# AI reply confidence threshold (0.0–1.0).
+# Replies with confidence >= this value are auto-sent immediately.
+# Replies below this are saved as drafts for human approval.
+AUTO_SEND_CONFIDENCE_THRESHOLD = 0.9
 
 LOGIN_URL = "/accounts/login/"

@@ -53,6 +53,13 @@ class RAGService:
         )
 
         # -------------------------
+        # Attach relevant brochure(s)
+        # -------------------------
+        # Knowledge questions are usually about a product or pricing, so this is
+        # the right moment to attach the matching brochure collateral.
+        attachments, note = self._match_brochures(question, reply.body)
+
+        # -------------------------
         # Send email
         # -------------------------
 
@@ -60,10 +67,28 @@ class RAGService:
             recipient=email.sender,
             subject=reply.subject,
             body=reply.body,
+            attachments=attachments,
+            attachments_note=note,
         )
 
         return {
             "success": True,
             "question": rag_result["question"],
             "answer": rag_result["answer"],
+            "attachments": [a for a in attachments],
         }
+
+    @staticmethod
+    def _match_brochures(question, reply_body):
+        """Return (list_of_paths, human_note). Best-effort: never raises."""
+        try:
+            from core import agent_bridge
+            import os
+            paths = agent_bridge.match_brochures(f"{question}\n{reply_body}")
+            if not paths:
+                return [], ""
+            names = [os.path.splitext(os.path.basename(p))[0].replace("-", " ") for p in paths]
+            note = "Attached for your reference: " + ", ".join(names) + "."
+            return paths, note
+        except Exception:
+            return [], ""

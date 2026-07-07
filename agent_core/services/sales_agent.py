@@ -75,14 +75,28 @@ class SalesAgent:
 
                 meeting = self.scheduler.schedule(email)
 
-                if not meeting["success"]:
+                # ---- Past time: requested slot has already passed ----
+                if not meeting.get("success") and meeting.get("past_time"):
+                    reply = self.reply_generator.generate_past_time_reply(
+                        email=email,
+                        requested_time=meeting["message"],
+                    )
+                    self.email_service.send_custom_email(
+                        recipient=email.sender,
+                        subject=reply.subject,
+                        body=reply.body,
+                    )
+                    self.mail_actions.mark_as_read(email.id)
+                    return {
+                        "success": True,
+                        "action": "past_time_reply_sent",
+                        "message": meeting["message"],
+                    }
 
+                if not meeting["success"]:
                     return {
                         "success": False,
-                        "message": meeting.get(
-                            "message",
-                            "Meeting scheduling failed.",
-                        ),
+                        "message": meeting.get("message", "Meeting scheduling failed."),
                     }
 
                 # Generate confirmation reply

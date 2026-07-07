@@ -20,6 +20,9 @@ sentence-transformers
 pypdf
 tiktoken
 
+# --- PDF generation (demo company knowledge base) ---
+reportlab
+
 # --- Optional: Google Calendar (present in agent_core/config.py, unused by default) ---
 google-api-python-client
 google-auth

@@ -47,6 +47,20 @@
         <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
         Inbox
       </a>
+      <a href="{% url 'drafts:list' %}" class="nav-link {% if page == 'drafts' %}active{% endif %}">
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Drafts
+        {% if agent_state.total_drafts_pending %}
+          <span class="ml-auto chip" style="background:rgba(201,130,27,.15);color:var(--warning)">{{ agent_state.total_drafts_pending }}</span>
+        {% endif %}
+      </a>
+      <a href="{% url 'quotations:list' %}" class="nav-link {% if page == 'quotations' %}active{% endif %}">
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m-6 4h6m-6 4h4M5 3h9l5 5v11a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
+        Quotations
+        {% if agent_state.total_quotations_pending %}
+          <span class="ml-auto chip" style="background:rgba(201,130,27,.15);color:var(--warning)">{{ agent_state.total_quotations_pending }}</span>
+        {% endif %}
+      </a>
       <a href="{% url 'calendarapp:calendar' %}" class="nav-link {% if page == 'calendar' %}active{% endif %}">
         <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3M16 7V3M3.5 11h17M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
         Calendar
@@ -63,22 +77,24 @@
         <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l2 8 4-16 2 8h6"/></svg>
         Agent Activity
       </a>
+      <a href="{% url 'analytics:home' %}" class="nav-link {% if page == 'analytics' %}active{% endif %}">
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Analytics
+      </a>
+      <a href="{% url 'workspace:settings' %}" class="nav-link {% if page == 'settings' %}active{% endif %}">
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings
+      </a>
 
       <p class="px-2 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Agent</p>
-      <form method="post" action="{% url 'dashboard:toggle_agent' %}" class="px-2">
+      <form id="nx-agent-form" method="post" action="{% url 'dashboard:toggle_agent' %}" class="px-2">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.path }}">
-        {% if agent_state.is_running %}
-          <input type="hidden" name="action" value="stop">
-          <button class="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg" style="background:rgba(224,64,92,.12);color:var(--danger)">
-            <span class="signal-dot"></span> Stop Agent
-          </button>
-        {% else %}
-          <input type="hidden" name="action" value="start">
-          <button class="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg btn-primary">
-            ▶ Run Agent
-          </button>
-        {% endif %}
+        <input type="hidden" name="action" id="nx-agent-action" value="{% if agent_state.is_running %}stop{% else %}start{% endif %}">
+        <button id="nx-agent-btn" class="w-full flex items-center justify-center gap-2 text-xs font-semibold py-2 rounded-lg {% if agent_state.is_running %}{% else %}btn-primary{% endif %}"
+                style="{% if agent_state.is_running %}background:rgba(224,64,92,.12);color:var(--danger){% endif %}">
+          <span class="signal-dot"></span> <span id="nx-agent-btn-label">{% if agent_state.is_running %}Stop Agent{% else %}▶ Run Agent{% endif %}</span>
+        </button>
       </form>
     </nav>
 
@@ -95,8 +111,8 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="flex items-center gap-2">
-          <span class="signal-dot {% if not agent_state.is_running %}idle{% endif %}"></span>
-          <span class="text-sm font-medium">
+          <span id="nx-topbar-dot" class="signal-dot {% if not agent_state.is_running %}idle{% endif %}"></span>
+          <span id="nx-topbar-label" class="text-sm font-medium">
             {% if agent_state.is_running %}Agent live — watching inbox{% else %}Agent idle{% endif %}
           </span>
         </div>

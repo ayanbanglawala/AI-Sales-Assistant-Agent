@@ -5,7 +5,7 @@
 <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
   <div>
     <h1 class="font-display text-2xl font-semibold">Knowledge Base</h1>
-    <p class="text-sm text-muted mt-0.5">Documents the agent uses to answer product, pricing &amp; policy questions.</p>
+    <p class="text-sm text-muted mt-0.5">Two shelves: internal knowledge the agent <b>reads</b> to answer questions, and brochures it <b>attaches</b> to replies.</p>
   </div>
   <form method="post" action="{% url 'knowledge:rebuild' %}">
     {% csrf_token %}
@@ -17,20 +17,63 @@
 
   <div class="lg:col-span-2 space-y-5">
     <div class="surface rounded-2xl p-5">
-      <h2 class="font-display font-semibold mb-3">Upload a document</h2>
-      <form method="post" action="{% url 'knowledge:upload' %}" enctype="multipart/form-data" class="flex items-center gap-3 flex-wrap">
+      <h2 class="font-display font-semibold mb-3">Upload documents</h2>
+      <form id="nx-upload-form" method="post" action="{% url 'knowledge:upload' %}" enctype="multipart/form-data" class="space-y-3">
         {% csrf_token %}
-        <input type="file" name="file" accept=".pdf" required class="text-sm flex-1 min-w-[200px]">
-        <button class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Upload PDF</button>
+
+        <div class="grid sm:grid-cols-2 gap-2">
+          <label class="flex items-start gap-2.5 p-3 rounded-xl surface-2 cursor-pointer border border-transparent has-[:checked]:border-[var(--accent)]">
+            <input type="radio" name="doc_type" value="internal" checked class="mt-0.5">
+            <span>
+              <span class="text-sm font-medium block">Internal knowledge</span>
+              <span class="text-xs text-muted">Indexed &amp; used by the agent to answer product, pricing &amp; policy questions. Never sent out.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl surface-2 cursor-pointer border border-transparent has-[:checked]:border-[var(--accent)]">
+            <input type="radio" name="doc_type" value="brochure" class="mt-0.5">
+            <span>
+              <span class="text-sm font-medium block">Brochure / attachment</span>
+              <span class="text-xs text-muted">Shareable collateral automatically attached to relevant email replies. Not indexed.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-3 flex-wrap">
+          <input id="nx-upload-input" type="file" name="file" accept=".pdf" multiple required class="text-sm flex-1 min-w-[200px]">
+          <button id="nx-upload-btn" class="px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Upload</button>
+        </div>
       </form>
-      <p class="text-xs text-muted mt-3">After uploading, click "Rebuild Knowledge Base" so the agent can use it in answers.</p>
+      <p id="nx-upload-hint" class="text-xs text-muted mt-3">Pick the shelf, then select one or more PDFs. Internal docs trigger an automatic index rebuild; brochures are ready to attach immediately.</p>
+      <script>
+        (function () {
+          const input = document.getElementById("nx-upload-input");
+          const form = document.getElementById("nx-upload-form");
+          const btn = document.getElementById("nx-upload-btn");
+          const hint = document.getElementById("nx-upload-hint");
+          if (!input || !form || !btn) return;
+          input.addEventListener("change", function () {
+            if (input.files.length > 0) {
+              hint.textContent = input.files.length + " file(s) selected: " +
+                Array.from(input.files).map(f => f.name).join(", ");
+            }
+          });
+          form.addEventListener("submit", function () {
+            btn.disabled = true;
+            btn.textContent = "Uploading…";
+          });
+        })();
+      </script>
     </div>
 
+    {# ---- Internal knowledge documents ---- #}
     <div class="surface rounded-2xl p-5">
-      <h2 class="font-display font-semibold mb-4">Company documents</h2>
-      {% if docs %}
+      <div class="flex items-center gap-2 mb-4">
+        <h2 class="font-display font-semibold">Internal knowledge</h2>
+        <span class="chip" style="background:var(--accent-soft);color:var(--accent)">agent reads these</span>
+      </div>
+      {% if internal_docs %}
         <div class="space-y-2">
-          {% for d in docs %}
+          {% for d in internal_docs %}
           <div class="flex items-center gap-3 p-3 rounded-xl surface-2">
             <div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0" style="background:rgba(224,64,92,.1);color:var(--danger)">PDF</div>
             <div class="min-w-0 flex-1">
@@ -40,11 +83,47 @@
             <span class="chip" style="background:{% if d.indexed %}var(--accent-soft){% else %}rgba(242,169,59,.12){% endif %};color:{% if d.indexed %}var(--accent){% else %}var(--warning){% endif %}">
               {% if d.indexed %}Indexed{% else %}Not indexed{% endif %}
             </span>
+            <form method="post" action="{% url 'knowledge:delete' d.pk %}" onsubmit="return confirm('Delete {{ d.filename }}? This will rebuild the knowledge base.')">
+              {% csrf_token %}
+              <button type="submit" class="ml-1 p-1.5 rounded-lg hover:bg-[var(--surface-2)]" style="color:var(--danger)" title="Delete">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </form>
           </div>
           {% endfor %}
         </div>
       {% else %}
-        <p class="text-sm text-muted">No documents uploaded yet. The agent currently uses the default company PDFs shipped with the project (pricing, products, FAQ, policies, company profile).</p>
+        <p class="text-sm text-muted">No internal documents yet. Upload company profile, products, pricing, policies, and FAQ PDFs so the agent can answer questions.</p>
+      {% endif %}
+    </div>
+
+    {# ---- Brochures ---- #}
+    <div class="surface rounded-2xl p-5">
+      <div class="flex items-center gap-2 mb-4">
+        <h2 class="font-display font-semibold">Brochures</h2>
+        <span class="chip" style="background:rgba(59,130,246,.12);color:#3b82f6">attached to replies</span>
+      </div>
+      {% if brochure_docs %}
+        <div class="space-y-2">
+          {% for d in brochure_docs %}
+          <div class="flex items-center gap-3 p-3 rounded-xl surface-2">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0" style="background:rgba(59,130,246,.1);color:#3b82f6">📎</div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium truncate">{{ d.filename }}</p>
+              <p class="text-xs text-muted">{{ d.uploaded_at|date:"d M Y, H:i" }} · {{ d.size_bytes|filesizeformat }}</p>
+            </div>
+            <span class="chip" style="background:rgba(59,130,246,.12);color:#3b82f6">Attachment</span>
+            <form method="post" action="{% url 'knowledge:delete' d.pk %}" onsubmit="return confirm('Delete {{ d.filename }}?')">
+              {% csrf_token %}
+              <button type="submit" class="ml-1 p-1.5 rounded-lg hover:bg-[var(--surface-2)]" style="color:var(--danger)" title="Delete">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">No brochures yet. Upload product one-pagers or a pricing guide; the agent attaches the most relevant one to each reply.</p>
       {% endif %}
     </div>
   </div>
@@ -54,7 +133,7 @@
     <form method="post" class="space-y-3">
       {% csrf_token %}
       <input type="hidden" name="form" value="ask">
-      <textarea name="question" rows="3" class="w-full bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="What's included in the Pro plan?">{{ question }}</textarea>
+      <textarea name="question" rows="3" class="w-full bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none" placeholder="What's included in the Professional plan?">{{ question }}</textarea>
       <button class="w-full px-4 py-2 rounded-xl text-sm font-semibold btn-primary">Ask</button>
     </form>
     {% if answer %}

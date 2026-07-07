@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Review Draft{% endblock %}
+{% block content %}
+
+<a href="{% url 'drafts:list' %}" class="text-sm text-muted hover:underline">← Back to Drafts</a>
+
+<div class="grid lg:grid-cols-2 gap-5 mt-4">
+
+  <div class="surface rounded-2xl p-5">
+    <h2 class="font-display font-semibold mb-1">Original email</h2>
+    <p class="text-xs text-muted mb-4">{{ draft.processed_email.received_at|date:"d M Y, H:i" }}</p>
+    <p class="text-sm font-semibold">{{ draft.processed_email.subject }}</p>
+    <p class="text-xs text-muted mt-1">From: {{ draft.processed_email.sender_name }} &lt;{{ draft.processed_email.sender_email }}&gt;</p>
+    <div class="mt-3 p-3 rounded-xl surface-2 text-sm leading-relaxed">{{ draft.processed_email.summary }}</div>
+  </div>
+
+  <div class="surface rounded-2xl p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-display font-semibold">AI draft reply</h2>
+      <span class="chip" style="background:rgba(201,130,27,.12);color:var(--warning)">Confidence: {{ draft.confidence|floatformat:0 }}%</span>
+    </div>
+
+    {% if draft.status == "pending" %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="text-xs font-semibold text-muted">To</label>
+        <p class="text-sm mt-1">{{ draft.to_address }}</p>
+      </div>
+      <div class="mb-3">
+        <label class="text-xs font-semibold text-muted">Subject</label>
+        <p class="text-sm mt-1">{{ draft.subject }}</p>
+      </div>
+      <div class="mb-3">
+        <label class="text-xs font-semibold text-muted">Body (editable before sending)</label>
+        <textarea name="body" rows="10" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none">{{ draft.body }}</textarea>
+        <p class="text-xs text-muted mt-1.5">Write plain text — it's sent as a branded HTML email with the company header, signature, and any matching brochure attached automatically.</p>
+      </div>
+      <div class="mb-4">
+        <label class="text-xs font-semibold text-muted">Notes (optional)</label>
+        <input type="text" name="notes" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none" placeholder="Reason for approval / rejection">
+      </div>
+      <div class="flex gap-3">
+        <button name="action" value="approve" class="flex-1 py-2.5 rounded-xl text-sm font-semibold btn-primary">✓ Approve & Send</button>
+        <button name="action" value="reject" class="flex-1 py-2.5 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]" style="color:var(--danger)">✗ Reject</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="p-3 rounded-xl surface-2 text-sm leading-relaxed whitespace-pre-line">{{ draft.body }}</div>
+    <p class="text-xs text-muted mt-3">Status: <strong>{{ draft.get_status_display }}</strong>{% if draft.reviewed_at %} · {{ draft.reviewed_at|date:"d M Y, H:i" }}{% endif %}</p>
+    {% if draft.notes %}<p class="text-xs text-muted mt-1">Notes: {{ draft.notes }}</p>{% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

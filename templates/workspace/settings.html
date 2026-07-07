@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+
+<div class="mb-6">
+  <h1 class="font-display text-2xl font-semibold">Settings</h1>
+  <p class="text-sm text-muted mt-0.5">Working hours, working days and holidays the AI agent respects when proposing or booking meetings — plus your quotation defaults.</p>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-5">
+
+  <!-- Main settings form -->
+  <form method="post" class="lg:col-span-2 space-y-5">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_settings">
+
+    <!-- Working hours -->
+    <div class="surface rounded-2xl p-5">
+      <h2 class="font-display font-semibold mb-4">Working hours &amp; availability</h2>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="text-xs font-semibold text-muted">Work starts</label>
+          <input type="time" name="work_start" value="{{ ws.work_start|time:'H:i' }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Work ends</label>
+          <input type="time" name="work_end" value="{{ ws.work_end|time:'H:i' }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+      </div>
+
+      <label class="text-xs font-semibold text-muted block mt-5 mb-2">Working days</label>
+      <div class="flex flex-wrap gap-2">
+        {% for d in weekday_options %}
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg surface-2 text-sm cursor-pointer">
+          <input type="checkbox" name="working_days" value="{{ d.value }}" {% if d.checked %}checked{% endif %} class="accent-[var(--accent)]">
+          {{ d.label }}
+        </label>
+        {% endfor %}
+      </div>
+      <p class="text-xs text-muted mt-2">Unchecked days are treated as non-working — the agent never proposes or books meetings on them.</p>
+
+      <div class="grid sm:grid-cols-2 gap-4 mt-5">
+        <div>
+          <label class="text-xs font-semibold text-muted">Minimum notice (minutes)</label>
+          <input type="number" min="0" name="min_notice_minutes" value="{{ ws.min_notice_minutes }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+          <p class="text-xs text-muted mt-1">Earliest a meeting can be booked from "now".</p>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Slot granularity (minutes)</label>
+          <input type="number" min="5" name="slot_granularity_minutes" value="{{ ws.slot_granularity_minutes }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Time options to offer</label>
+          <input type="number" min="1" name="proposal_count" value="{{ ws.proposal_count }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+          <p class="text-xs text-muted mt-1">How many slots the agent proposes when a time is unavailable or unspecified.</p>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Search window (days)</label>
+          <input type="number" min="1" name="slot_search_days" value="{{ ws.slot_search_days }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+          <p class="text-xs text-muted mt-1">How many days ahead to look for free slots.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quotation defaults -->
+    <div class="surface rounded-2xl p-5">
+      <h2 class="font-display font-semibold mb-4">Quotation defaults</h2>
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div>
+          <label class="text-xs font-semibold text-muted">Currency symbol</label>
+          <input type="text" name="currency_symbol" value="{{ ws.currency_symbol }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Currency code</label>
+          <input type="text" name="currency_code" value="{{ ws.currency_code }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Validity (days)</label>
+          <input type="number" min="0" name="quotation_validity_days" value="{{ ws.quotation_validity_days }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Tax label</label>
+          <input type="text" name="tax_label" value="{{ ws.tax_label }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Tax rate (%)</label>
+          <input type="number" min="0" step="0.01" name="tax_rate" value="{{ ws.tax_rate|floatformat:'-2' }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+      </div>
+      <div class="mt-4">
+        <label class="text-xs font-semibold text-muted">Quotation terms (shown at the bottom of every quotation)</label>
+        <textarea name="quotation_terms" rows="3" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm focus:outline-none">{{ ws.quotation_terms }}</textarea>
+      </div>
+    </div>
+
+    <button class="px-6 py-2.5 rounded-xl text-sm font-semibold btn-primary">Save settings</button>
+  </form>
+
+  <!-- Holidays -->
+  <div class="space-y-5">
+    <div class="surface rounded-2xl p-5">
+      <h2 class="font-display font-semibold mb-1">Holidays &amp; leave</h2>
+      <p class="text-xs text-muted mb-4">Block specific dates (public holidays, personal leave). The agent will never propose or book a meeting on these days.</p>
+
+      <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_holiday">
+        <div>
+          <label class="text-xs font-semibold text-muted">Date</label>
+          <input type="date" name="holiday_date" required class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-muted">Description (optional)</label>
+          <input type="text" name="holiday_description" placeholder="e.g. Diwali, Annual leave" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <button class="w-full py-2 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]" style="color:var(--accent)">+ Add holiday</button>
+      </form>
+
+      <div class="mt-5 space-y-2">
+        {% for h in holidays %}
+        <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg surface-2">
+          <div class="min-w-0">
+            <p class="text-sm font-medium">{{ h.date|date:"D, d M Y" }}</p>
+            {% if h.description %}<p class="text-xs text-muted truncate">{{ h.description }}</p>{% endif %}
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_holiday">
+            <input type="hidden" name="holiday_id" value="{{ h.pk }}">
+            <button class="text-xs px-2 py-1 rounded-md hover:bg-[var(--surface)]" style="color:var(--danger)" title="Remove">✕</button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="text-sm text-muted text-center py-4">No holidays configured.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

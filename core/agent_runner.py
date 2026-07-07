@@ -58,13 +58,21 @@ class _AgentRunner:
         agent_bridge.log_activity("Agent started — monitoring inbox.", level="success", source="agent")
 
         while not self._stop_event.is_set():
+            cycle_started = time.monotonic()
             try:
                 summary = agent_bridge.process_one_cycle()
+                elapsed = time.monotonic() - cycle_started
                 if summary["processed"]:
                     agent_bridge.log_activity(
-                        f"Cycle complete — {summary['processed']} email(s) processed, "
+                        f"Cycle complete in {elapsed:.1f}s — {summary['processed']} email(s) processed, "
                         f"{summary['meetings']} meeting(s) scheduled, {summary['replies']} repl(y/ies) sent.",
                         level="info", source="agent",
+                    )
+                if elapsed > settings.AGENT_CHECK_INTERVAL_SECONDS:
+                    agent_bridge.log_activity(
+                        f"Cycle took {elapsed:.1f}s, longer than the {settings.AGENT_CHECK_INTERVAL_SECONDS}s "
+                        "check interval — Graph API calls or the LLM are the bottleneck this cycle, not a hang.",
+                        level="warning", source="agent",
                     )
             except Exception as e:
                 trace = traceback.format_exc()

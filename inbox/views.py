@@ -7,7 +7,7 @@ from core import agent_bridge
 
 
 def inbox_list(request):
-    qs = ProcessedEmail.objects.all()
+    qs = ProcessedEmail.objects.select_related("draft").all()
 
     category = request.GET.get("category")
     if category:
@@ -71,5 +71,5 @@ def compose(request):
 
 def email_detail(request, pk):
     from django.shortcuts import get_object_or_404
-    email = get_object_or_404(ProcessedEmail, pk=pk)
+    email = get_object_or_404(ProcessedEmail.objects.select_related("draft"), pk=pk)
     return render(request, "inbox/detail.html", {"email": email, "page": "inbox"})

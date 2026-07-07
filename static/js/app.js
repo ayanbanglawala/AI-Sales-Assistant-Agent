@@ -94,5 +94,52 @@ document.addEventListener("DOMContentLoaded", function () {
   if (document.body.dataset.signedIn === "1") {
     pollNotifications();
     setInterval(pollNotifications, 30000);
+    pollAgentStatus();
+    setInterval(pollAgentStatus, 10000);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Agent status — polls the REAL in-memory thread state (not the possibly
+// stale DB flag rendered at page load) so the sidebar/topbar never lies
+// about whether the agent is actually watching the inbox.
+// ---------------------------------------------------------------------------
+let __lastAgentError = "";
+
+function pollAgentStatus() {
+  fetch("/api/status/")
+    .then((r) => r.json())
+    .then((data) => {
+      const running = !!data.is_running;
+
+      const btn = document.getElementById("nx-agent-btn");
+      const label = document.getElementById("nx-agent-btn-label");
+      const action = document.getElementById("nx-agent-action");
+      const topbarDot = document.getElementById("nx-topbar-dot");
+      const topbarLabel = document.getElementById("nx-topbar-label");
+
+      if (btn && label && action) {
+        action.value = running ? "stop" : "start";
+        if (running) {
+          btn.classList.remove("btn-primary");
+          btn.style.background = "rgba(224,64,92,.12)";
+          btn.style.color = "var(--danger)";
+          label.textContent = "Stop Agent";
+        } else {
+          btn.classList.add("btn-primary");
+          btn.style.background = "";
+          btn.style.color = "";
+          label.textContent = "▶ Run Agent";
+        }
+      }
+
+      if (topbarDot) topbarDot.classList.toggle("idle", !running);
+      if (topbarLabel) topbarLabel.textContent = running ? "Agent live — watching inbox" : "Agent idle";
+
+      if (data.last_error && data.last_error !== __lastAgentError) {
+        __lastAgentError = data.last_error;
+        nxToast(`⚠ Agent error: ${data.last_error}`, "error");
+      }
+    })
+    .catch(() => {});
+}

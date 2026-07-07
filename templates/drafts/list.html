@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Email Drafts{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+  <div>
+    <h1 class="font-display text-2xl font-semibold">Email Drafts</h1>
+    <p class="text-sm text-muted mt-0.5">AI replies below the confidence threshold — review before sending.</p>
+  </div>
+  {% if pending_count %}
+  <span class="chip" style="background:rgba(242,169,59,.15);color:var(--warning)">{{ pending_count }} pending approval</span>
+  {% endif %}
+</div>
+
+<div class="flex gap-2 mb-5 text-xs">
+  <a href="?status=pending" class="px-3 py-1.5 rounded-lg surface {% if current_status == 'pending' %}font-semibold{% endif %}">Pending</a>
+  <a href="?status=approved" class="px-3 py-1.5 rounded-lg surface {% if current_status == 'approved' %}font-semibold{% endif %}">Approved</a>
+  <a href="?status=rejected" class="px-3 py-1.5 rounded-lg surface {% if current_status == 'rejected' %}font-semibold{% endif %}">Rejected</a>
+  <a href="?status=sent" class="px-3 py-1.5 rounded-lg surface {% if current_status == 'sent' %}font-semibold{% endif %}">Sent</a>
+</div>
+
+{% if page_obj %}
+<div class="space-y-3">
+  {% for draft in page_obj %}
+  <a href="{% url 'drafts:review' draft.pk %}" class="surface rounded-2xl p-4 flex items-start gap-4 hover:bg-[var(--surface-2)] transition block">
+    <div class="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
+      {{ draft.to_address|slice:":1"|upper }}
+    </div>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-sm font-semibold truncate">{{ draft.subject }}</p>
+        <span class="text-xs text-muted font-mono shrink-0">{{ draft.created_at|date:"d M, H:i" }}</span>
+      </div>
+      <p class="text-xs text-muted mt-0.5">To: {{ draft.to_address }}</p>
+      <p class="text-sm text-muted mt-1.5 truncate">{{ draft.body|truncatechars:120 }}</p>
+      <div class="flex items-center gap-2 mt-2">
+        <span class="chip" style="background:rgba(201,130,27,.12);color:var(--warning)">Confidence: {{ draft.confidence|floatformat:0 }}%</span>
+        <span class="chip" style="background:{% if draft.status == 'pending' %}rgba(201,130,27,.12){% elif draft.status == 'sent' %}var(--accent-soft){% else %}rgba(224,64,92,.1){% endif %};color:{% if draft.status == 'pending' %}var(--warning){% elif draft.status == 'sent' %}var(--accent){% else %}var(--danger){% endif %}">
+          {{ draft.get_status_display }}
+        </span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<div class="flex items-center justify-center gap-2 mt-6 text-sm">
+  {% if page_obj.has_previous %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.previous_page_number }}&status={{ current_status }}">Prev</a>{% endif %}
+  <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="px-3 py-1.5 rounded-lg surface" href="?page={{ page_obj.next_page_number }}&status={{ current_status }}">Next</a>{% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="surface rounded-2xl p-12 text-center">
+  <p class="text-sm text-muted">No {% if current_status %}{{ current_status }}{% endif %} drafts.</p>
+</div>
+{% endif %}
+
+{% endblock %}

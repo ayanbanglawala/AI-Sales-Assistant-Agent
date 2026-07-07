@@ -32,7 +32,7 @@
 {% if page_obj %}
 <div class="space-y-2.5">
   {% for e in page_obj %}
-  <a href="{% url 'inbox:detail' e.pk %}" class="surface rounded-2xl p-4 flex items-start gap-4 hover:bg-[var(--surface-2)] transition block">
+  <div onclick="if(!event.target.closest('a')) window.location='{% url 'inbox:detail' e.pk %}'" class="surface rounded-2xl p-4 flex items-start gap-4 hover:bg-[var(--surface-2)] transition cursor-pointer">
     <div class="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold font-display shrink-0" style="background:var(--accent-soft);color:var(--accent)">
       {{ e.sender_name|default:e.sender_email|slice:":1"|upper }}
     </div>
@@ -53,7 +53,7 @@
         </span>
       </div>
     </div>
-  </a>
+  </div>
   {% endfor %}
 </div>
 
