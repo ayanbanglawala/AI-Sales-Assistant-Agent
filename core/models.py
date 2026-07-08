@@ -241,6 +241,9 @@ class WorkspaceSettings(models.Model):
     slot_granularity_minutes = models.IntegerField(default=30)
     proposal_count = models.IntegerField(default=3)
     slot_search_days = models.IntegerField(default=14)
+    # IANA timezone name (e.g. "Asia/Kolkata"). Auto-detected from Microsoft at
+    # login; used for booking, availability, display and customer-facing labels.
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
 
     # --- Quotation ---
     currency_symbol = models.CharField(max_length=8, default="₹")

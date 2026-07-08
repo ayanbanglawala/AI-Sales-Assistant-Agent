@@ -3,7 +3,7 @@ import re
 
 from tools.calendar.availability import AvailabilityFinder
 from tools.calendar.create_event import OutlookCalendarCreator
-from tools.calendar.scheduling_config import load_config
+from tools.calendar.scheduling_config import load_config, agent_now
 from tools.email.extractor import MeetingExtractor
 from tools.email.models import Email
 
@@ -94,7 +94,7 @@ class MeetingScheduler:
             # agent can send a polite "that time has already passed"
             # reply instead of creating a ghost calendar event.
             # -------------------------------------------------------
-            if requested_start and requested_start < datetime.now():
+            if requested_start and requested_start < agent_now():
                 return {
                     "success": False,
                     "past_time": True,
@@ -204,8 +204,8 @@ class MeetingScheduler:
         duration = details.duration_minutes or 30
 
         def _propose(reason, from_date=None):
-            base = from_date or datetime.now().date()
-            today = datetime.now().date()
+            base = from_date or agent_now().date()
+            today = agent_now().date()
             if base < today:
                 base = today
             slots = self.availability.find_next_available_slots(
@@ -247,8 +247,8 @@ class MeetingScheduler:
             return _propose("no_time", from_date=requested_date)
 
         # From here we have a concrete requested_start.
-        if requested_start < datetime.now():
-            return _propose("past", from_date=datetime.now().date())
+        if requested_start < agent_now():
+            return _propose("past", from_date=agent_now().date())
 
         if not self.availability.is_working_day(requested_start.date(), cfg):
             return _propose("non_working", from_date=requested_start.date())

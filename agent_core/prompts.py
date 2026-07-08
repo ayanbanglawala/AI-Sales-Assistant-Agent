@@ -148,6 +148,15 @@ Examples
 
 10:30 pm → 22:30
 
+NOON / MIDNIGHT rules (VERY IMPORTANT — do not get these wrong):
+
+12 PM / 12 noon / 12:15 PM → 12:00 / 12:15   (12 PM stays 12, it is midday)
+
+12 AM / 12 midnight / 12:15 AM → 00:00 / 00:15   (12 AM becomes 00, it is midnight)
+
+For 1–11 PM add 12 (1 PM → 13:00, 5:30 PM → 17:30).
+For 1–11 AM keep the hour (9 AM → 09:00). NEVER turn a PM time into a morning time.
+
 ----------------------------------
 
 3. If duration is missing,
@@ -626,8 +635,16 @@ using the customer's own words (e.g. "laptops", "Insight plan licenses", "annual
 support").
 
 Rules:
-- quantity must be a positive integer. If the customer clearly wants something but
-  gives no number, use 1.
+- quantity must be a positive integer. Read the ACTUAL number the customer asks
+  for and use it exactly — never default to 1 when a number is present.
+- Numbers may be written next to the item or elsewhere in the sentence. Capture
+  the count that belongs to each item.
+  Examples:
+    "quotation for 60 users"            -> quantity 60
+    "we need licenses for 60 people"    -> quantity 60
+    "please quote 25 seats and 10 laptops" -> two items, quantity 25 and 10
+    "pricing for the Insight plan"      -> quantity 1 (no number given)
+- If the customer clearly wants something but gives no number, use 1.
 - Only include items the customer actually wants quoted. Ignore greetings and
   unrelated chatter.
 - Do not invent items that were not requested.

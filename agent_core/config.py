@@ -40,6 +40,7 @@ GRAPH_SCOPES = [
     "Mail.ReadWrite",
     "Calendars.Read",
     "Calendars.ReadWrite",
+    "MailboxSettings.Read",
 ]
 
 # ===========================

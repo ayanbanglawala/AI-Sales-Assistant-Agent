@@ -168,11 +168,18 @@ class QuotationService:
         # 3) Resolve unit prices (grounded in context)
         priced = self.resolver.resolve(requested, context)
 
-        # 4) Compute the numbers in Python (never trust the LLM for arithmetic)
+        # 4) Compute the numbers in Python (never trust the LLM for arithmetic).
+        #    Quantity is taken from the EXTRACTOR output by index — the pricing
+        #    step (PricedItem.quantity defaults to 1) frequently drops the real
+        #    quantity, so we never rely on it when we have the requested value.
+        requested_items = list(requested.items)
         line_items = []
         subtotal = Decimal("0")
-        for it in priced.items:
-            qty = int(it.quantity or 1)
+        for idx, it in enumerate(priced.items):
+            if idx < len(requested_items):
+                qty = int(requested_items[idx].quantity or it.quantity or 1)
+            else:
+                qty = int(it.quantity or 1)
             unit = _money(it.unit_price)
             line_total = _money(unit * qty)
             subtotal += line_total

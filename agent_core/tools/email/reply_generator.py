@@ -43,6 +43,8 @@ class ReplyGenerator:
         }
 
     def generate_meeting_confirmation(self, email: Email, meeting_start, meeting_end):
+        from tools.calendar.scheduling_config import agent_tz_label
+        tz = agent_tz_label()
         prompt = ChatPromptTemplate.from_messages([
             ("system", REPLY_MEETING_SYSTEM_PROMPT),
             ("human",  REPLY_MEETING_HUMAN_PROMPT),
@@ -52,8 +54,8 @@ class ReplyGenerator:
             **self._base_vars(email.sender_name),
             "subject": email.subject,
             "body":    email.body or email.body_preview,
-            "start":   meeting_start.strftime("%d %B %Y %I:%M %p"),
-            "end":     meeting_end.strftime("%d %B %Y %I:%M %p"),
+            "start":   f"{meeting_start.strftime('%d %B %Y %I:%M %p')} {tz}".rstrip(),
+            "end":     f"{meeting_end.strftime('%d %B %Y %I:%M %p')} {tz}".rstrip(),
         })
 
     def generate_alternative_slot_reply(self, email: Email, requested, scheduled):

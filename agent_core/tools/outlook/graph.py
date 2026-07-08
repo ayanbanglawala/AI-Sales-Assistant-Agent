@@ -20,10 +20,16 @@ class GraphClient:
 
         token = self.auth.get_access_token()
 
+        try:
+            from tools.calendar.scheduling_config import agent_tzname
+            tz = agent_tzname()
+        except Exception:
+            tz = "Asia/Kolkata"
+
         return {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
-            "Prefer": 'outlook.timezone="Asia/Kolkata"',
+            "Prefer": f'outlook.timezone="{tz}"',
         }
 
     def get(self, endpoint, params=None):

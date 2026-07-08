@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, time
 
 from tools.calendar.read_calendar import OutlookCalendarReader
-from tools.calendar.scheduling_config import load_config
+from tools.calendar.scheduling_config import load_config, agent_now
 
 
 class AvailabilityFinder:
@@ -93,7 +93,7 @@ class AvailabilityFinder:
 
         # For today, never offer a slot in the past: start no earlier than
         # now + minimum notice, rounded up to the slot granularity.
-        now = datetime.now()
+        now = agent_now()
         if day == now.date():
             earliest = self._round_up(
                 now + timedelta(minutes=cfg["min_notice_minutes"]),
@@ -164,7 +164,7 @@ class AvailabilityFinder:
             return False
 
         # Must respect minimum notice (kills past / too-soon requests).
-        earliest = datetime.now() + timedelta(minutes=cfg["min_notice_minutes"])
+        earliest = agent_now() + timedelta(minutes=cfg["min_notice_minutes"])
         if start < earliest:
             return False
 
@@ -205,10 +205,10 @@ class AvailabilityFinder:
         try:
             base = datetime.strptime(start_date, "%Y-%m-%d").date()
         except (ValueError, TypeError):
-            base = datetime.now().date()
+            base = agent_now().date()
 
         # Never search a date in the past.
-        today = datetime.now().date()
+        today = agent_now().date()
         if base < today:
             base = today
 

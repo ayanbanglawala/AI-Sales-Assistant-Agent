@@ -1,10 +1,9 @@
-from datetime import datetime
-
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_mistralai import ChatMistralAI
 
 from config import MISTRAL_API_KEY
 from prompts import EXTRACTOR_SYSTEM_PROMPT, EXTRACTOR_HUMAN_PROMPT
+from tools.calendar.scheduling_config import agent_now
 from tools.email.models import Email, MeetingDetails
 
 
@@ -39,7 +38,7 @@ class MeetingExtractor:
         if not body:
             body = email.body_preview
 
-        today = datetime.now().strftime("%Y-%m-%d")
+        today = agent_now().strftime("%Y-%m-%d")
 
         chain = self.prompt | self.extractor
 

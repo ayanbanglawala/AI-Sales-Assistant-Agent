@@ -6,6 +6,8 @@ done here — it is computed in Python by services/quotation_service.py so the
 numbers on the quotation are always exact.
 """
 
+import re
+
 from django.conf import settings as dj_settings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_mistralai import ChatMistralAI
@@ -28,6 +30,35 @@ def _company_name():
         return "Nxvora"
 
 
+# Countable nouns that usually follow an explicit quantity in a quote request,
+# e.g. "60 users", "for 25 licenses", "quantity of 40". Used as a deterministic
+# safety net when the LLM defaults a clear quantity back to 1.
+_QTY_UNIT_RE = re.compile(
+    r"\b(\d{1,6})\s*"
+    r"(users?|licen[sc]es?|seats?|units?|copies|employees|people|persons?|"
+    r"pcs?|pieces?|nos?|accounts?|subscriptions?|devices?|laptops?)\b",
+    re.IGNORECASE,
+)
+_QTY_LABEL_RE = re.compile(
+    r"\b(?:qty|quantity|count|number)\s*(?:of|:|=)?\s*(\d{1,6})\b",
+    re.IGNORECASE,
+)
+
+
+def _guess_quantity(text: str) -> int | None:
+    """Return the largest explicit quantity found in ``text`` via simple patterns,
+    or None if nothing convincing is present. Deterministic backstop for the LLM."""
+    if not text:
+        return None
+    numbers = []
+    for m in _QTY_UNIT_RE.finditer(text):
+        numbers.append(int(m.group(1)))
+    for m in _QTY_LABEL_RE.finditer(text):
+        numbers.append(int(m.group(1)))
+    candidates = [n for n in numbers if n > 1]
+    return max(candidates) if candidates else None
+
+
 class QuotationExtractor:
     """Extract the products/services + quantities the customer wants quoted."""
 
@@ -46,7 +77,18 @@ class QuotationExtractor:
     def extract(self, email: Email) -> RequestedItems:
         body = (email.body or "").strip() or email.body_preview
         chain = self.prompt | self.extractor
-        return chain.invoke({"subject": email.subject, "body": body})
+        result = chain.invoke({"subject": email.subject, "body": body})
+
+        # Safety net: if the model defaulted an item's quantity to 1, try to
+        # recover an explicit quantity from the email text. Only applied when a
+        # single quantity is present so we don't misattribute it across items.
+        text = f"{email.subject or ''}\n{body or ''}"
+        guessed = _guess_quantity(text)
+        if guessed and guessed > 1:
+            ones = [it for it in result.items if int(it.quantity or 1) == 1]
+            if len(ones) == 1:
+                ones[0].quantity = guessed
+        return result
 
 
 class PricingResolver:

@@ -76,13 +76,16 @@ def generate_meet_link(subject: str, start: datetime, end: datetime) -> str:
     """Returns a real, joinable https://meet.google.com/... link."""
     from googleapiclient.discovery import build
 
+    from tools.calendar.scheduling_config import agent_tzname
+
     creds = _load_credentials()
     service = build("calendar", "v3", credentials=creds, cache_discovery=False)
 
+    tz = agent_tzname()
     event_body = {
         "summary": f"[Meet link] {subject}",
-        "start": {"dateTime": start.isoformat(), "timeZone": "Asia/Kolkata"},
-        "end": {"dateTime": end.isoformat(), "timeZone": "Asia/Kolkata"},
+        "start": {"dateTime": start.isoformat(), "timeZone": tz},
+        "end": {"dateTime": end.isoformat(), "timeZone": tz},
         "conferenceData": {
             "createRequest": {
                 "requestId": uuid.uuid4().hex,

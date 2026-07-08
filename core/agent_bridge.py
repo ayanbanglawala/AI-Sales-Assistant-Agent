@@ -47,14 +47,46 @@ def complete_ms_login(flow, query_params):
 
 
 def get_current_ms_profile():
-    """Calls Graph /me to get the signed-in user's display name + email."""
+    """Calls Graph /me to get the signed-in user's display name + email, and
+    /me/mailboxSettings for their timezone (so the whole app can run in the
+    salesperson's own timezone). Timezone falls back to Asia/Kolkata."""
     from tools.outlook.graph import GraphClient
+    from core.timezones import to_iana, DEFAULT_TIMEZONE
     graph = GraphClient()
     me = graph.get("/me", params={"$select": "displayName,mail,userPrincipalName"})
+
+    tz = DEFAULT_TIMEZONE
+    try:
+        mbs = graph.get("/me/mailboxSettings", params={"$select": "timeZone"})
+        tz = to_iana(mbs.get("timeZone")) if mbs else DEFAULT_TIMEZONE
+    except Exception as e:
+        # Missing MailboxSettings.Read consent or a personal account without the
+        # endpoint — keep the default rather than failing sign-in.
+        log_activity(f"Could not read mailbox timezone, using {tz}: {e}", level="warning")
+
     return {
         "name": me.get("displayName", "Outlook User"),
         "email": me.get("mail") or me.get("userPrincipalName", ""),
+        "timezone": tz,
     }
+
+
+def set_agent_timezone(tz_name):
+    """Persist the agent's timezone on WorkspaceSettings and refresh the JSON
+    snapshot agent_core reads, so booking/availability/labels use it right away."""
+    from core.models import WorkspaceSettings
+    from core.timezones import to_iana
+
+    tz = to_iana(tz_name)
+    ws = WorkspaceSettings.load()
+    if ws.timezone != tz:
+        ws.timezone = tz
+        ws.save(update_fields=["timezone"])
+    try:
+        write_scheduling_config()
+    except Exception as e:
+        log_activity(f"Could not write scheduling config after tz update: {e}", level="warning")
+    return tz
 
 
 def ensure_workspace_matches_account(signed_in_email):
@@ -474,19 +506,29 @@ def send_custom_email(to, subject, body):
 # Calendar
 # ---------------------------------------------------------------------------
 
+def _agent_tz():
+    """The agent's configured timezone as a pytz tzinfo (default Asia/Kolkata)."""
+    import pytz
+    from core.models import WorkspaceSettings
+    try:
+        return pytz.timezone(WorkspaceSettings.load().timezone or "Asia/Kolkata")
+    except Exception:
+        return pytz.timezone("Asia/Kolkata")
+
+
 def _aware(dt):
-    """Ensure a datetime is timezone-aware (IST = Asia/Kolkata).
-    Microsoft Graph returns datetimes in the timezone you specified when
-    creating the event, but they come back as naive Python objects after
-    JSON parsing. Django USE_TZ=True requires every stored datetime to
-    be timezone-aware. This helper converts naive ones cleanly."""
+    """Ensure a datetime is timezone-aware in the agent's timezone.
+    Microsoft Graph returns datetimes in the timezone we request via the
+    ``Prefer: outlook.timezone`` header (the agent's timezone), but they come
+    back as naive Python objects after JSON parsing. Django USE_TZ=True requires
+    every stored datetime to be timezone-aware. This helper converts naive ones
+    cleanly using the same timezone the agent books in."""
     if dt is None:
         return dt
     from django.utils.timezone import is_aware, make_aware
     if is_aware(dt):
         return dt
-    import pytz
-    return make_aware(dt, pytz.timezone("Asia/Kolkata"))
+    return make_aware(dt, _agent_tz())
 
 
 def sync_calendar(top=50):
@@ -578,6 +620,7 @@ def write_scheduling_config():
         "slot_granularity_minutes": ws.slot_granularity_minutes,
         "proposal_count": ws.proposal_count,
         "slot_search_days": ws.slot_search_days,
+        "timezone": ws.timezone or "Asia/Kolkata",
     }
 
     path = scheduling_config_path()
@@ -678,6 +721,7 @@ def _handle_quotation(email, convo, decision):
     """
     from core.models import ProcessedEmail, Quotation
     from services.quotation_service import QuotationService
+    from tools.outlook.mail_actions import OutlookMailActions
 
     result = QuotationService().build(email, pricing=_workspace_pricing())
     if not result.get("success"):
@@ -714,6 +758,14 @@ def _handle_quotation(email, convo, decision):
         total=result["total"],
         status="pending",
     )
+
+    # The agent has now handled this email (a quotation is waiting for review),
+    # so clear it from the unread inbox — same behaviour as the meeting and
+    # general-reply branches.
+    try:
+        OutlookMailActions().mark_as_read(email.id)
+    except Exception:
+        pass
 
     missing = result.get("missing_prices") or []
     note = (" Some items still need pricing: " + ", ".join(missing) + ".") if missing else ""
@@ -789,8 +841,12 @@ _MEETING_REASON_TEXT = {
 
 
 def _format_slot(dt):
-    """Human-readable slot label, e.g. 'Monday, 07 Jul 2026 at 09:00 AM'."""
-    return dt.strftime("%A, %d %b %Y at %I:%M %p")
+    """Human-readable slot label with the agent's timezone, e.g.
+    'Monday, 07 Jul 2026 at 09:00 AM IST'."""
+    from tools.calendar.scheduling_config import agent_tz_label
+    label = agent_tz_label()
+    base = dt.strftime("%A, %d %b %Y at %I:%M %p")
+    return f"{base} {label}".rstrip()
 
 
 def _parse_iso_naive(iso):
@@ -853,8 +909,15 @@ def _finalize_booking(email, convo, decision, booking, open_mr):
                 created_by_agent=True, join_url=join_url,
             ),
         )
-    except Exception:
-        pass
+    except Exception as e:
+        # The event WAS created in Outlook (create_event succeeded); only the
+        # local cache upsert failed. Log it and pull a fresh sync so the event
+        # still shows up on the dashboard calendar instead of silently vanishing.
+        log_activity(f"Meeting cached-write failed, re-syncing calendar: {e}", level="warning")
+        try:
+            sync_calendar()
+        except Exception:
+            pass
 
     mr = open_mr or MeetingRequest(customer_email=email.sender.lower())
     mr.conversation = convo

@@ -1,7 +1,30 @@
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import timezone as dj_tz
 
 EXEMPT_PREFIXES = ("/accounts/", "/admin/", "/static/", "/media/")
+
+
+class AgentTimezoneMiddleware:
+    """Activate the agent's configured timezone for the duration of each request
+    so all template ``|date`` filters render in the salesperson's own timezone
+    (fetched from Microsoft at login) rather than the hardcoded project default."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        try:
+            import pytz
+            from core.models import WorkspaceSettings
+            tz_name = WorkspaceSettings.load().timezone or "Asia/Kolkata"
+            dj_tz.activate(pytz.timezone(tz_name))
+        except Exception:
+            dj_tz.deactivate()
+        try:
+            return self.get_response(request)
+        finally:
+            dj_tz.deactivate()
 
 
 class MicrosoftLoginRequiredMiddleware:

@@ -3,6 +3,7 @@ from datetime import datetime
 from tools.outlook.graph import GraphClient
 from tools.calendar.meeting_links import JOIN_LINK_MARKER
 from tools.calendar.google_meet import generate_meet_link, GoogleMeetNotConfigured
+from tools.calendar.scheduling_config import agent_tzname
 
 
 class OutlookCalendarCreator:
@@ -29,6 +30,7 @@ class OutlookCalendarCreator:
 
         endpoint = "/me/events"
 
+        tz = agent_tzname()
         payload = {
             "subject": subject,
             "body": {
@@ -37,11 +39,11 @@ class OutlookCalendarCreator:
             },
             "start": {
                 "dateTime": start.strftime("%Y-%m-%dT%H:%M:%S"),
-                "timeZone": "Asia/Kolkata",
+                "timeZone": tz,
             },
             "end": {
                 "dateTime": end.strftime("%Y-%m-%dT%H:%M:%S"),
-                "timeZone": "Asia/Kolkata",
+                "timeZone": tz,
             },
             "location": {
                 "displayName": location,

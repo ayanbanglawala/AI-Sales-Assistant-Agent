@@ -56,6 +56,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.MicrosoftLoginRequiredMiddleware",
+    "accounts.middleware.AgentTimezoneMiddleware",
 ]
 
 ROOT_URLCONF = "webui.urls"

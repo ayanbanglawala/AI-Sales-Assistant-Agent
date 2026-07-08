@@ -54,6 +54,12 @@ def ms_callback(request):
 
     agent_bridge.ensure_workspace_matches_account(profile["email"])
 
+    # Adopt the salesperson's own timezone for booking, availability & display.
+    try:
+        agent_bridge.set_agent_timezone(profile.get("timezone"))
+    except Exception:
+        pass
+
     agent_bridge.log_activity(f"{profile['name']} signed in via Microsoft.", level="success", source="auth")
     messages.success(request, f"Welcome, {profile['name'].split(' ')[0]}!")
     return redirect("dashboard:home")
