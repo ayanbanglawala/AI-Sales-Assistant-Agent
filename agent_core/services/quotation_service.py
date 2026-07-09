@@ -15,6 +15,7 @@ The result is returned to core.agent_bridge, which stores it as a pending
 Quotation for human approval. Nothing is emailed from here.
 """
 
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings as dj_settings
@@ -121,6 +122,78 @@ def render_quotation_body(*, intro, closing, signature, line_items, symbol,
         lines.append(signature)
 
     return "\n".join(lines)
+
+
+def _table_lines(line_items, symbol, subtotal, tax_rate, tax_amount, total, tax_label="Tax"):
+    """Build the pipe-table lines (header + rows + totals) for a quotation,
+    from already-normalised (Decimal-safe) numbers. Pure — no side effects."""
+    lines = ["| Item | Quantity | Unit Price | Amount |", "| --- | --- | --- | --- |"]
+    for li in line_items:
+        found = bool(li.get("found", (li.get("unit_price") or 0) > 0))
+        unit = _fmt(symbol, _money(li.get("unit_price"))) if found else "On request"
+        amount = _fmt(symbol, _money(li.get("line_total"))) if found else "On request"
+        lines.append(f"| {li.get('description', 'Item')} | {li.get('quantity', 1)} | {unit} | {amount} |")
+    lines.append(f"| Subtotal |  |  | {_fmt(symbol, subtotal)} |")
+    tax_rate = Decimal(str(tax_rate or 0))
+    if tax_rate and tax_rate != 0:
+        lines.append(f"| {tax_label or 'Tax'} ({tax_rate:g}%) |  |  | {_fmt(symbol, tax_amount)} |")
+    lines.append(f"| Total |  |  | {_fmt(symbol, total)} |")
+    return lines
+
+
+_TAX_ROW_RE = re.compile(r"^\|\s*(?!Subtotal\b|Total\b)([^|(]+?)\s*\([\d.]+%\)\s*\|")
+
+
+def extract_tax_label(body_text, default="Tax"):
+    """Best-effort recovery of the tax row's label (e.g. 'GST', 'VAT') from an
+    existing quotation body, so editing quantities/prices doesn't silently
+    rename the tax line."""
+    for line in (body_text or "").replace("\r\n", "\n").split("\n"):
+        m = _TAX_ROW_RE.match(line.strip())
+        if m:
+            return m.group(1).strip()
+    return default
+
+
+def rebuild_body_table(body_text, line_items, symbol, subtotal, tax_rate, tax_amount, total, tax_label="Tax"):
+    """Replace the (first) pipe-table segment inside `body_text` with a freshly
+    rendered one built from authoritative, server-recomputed numbers.
+
+    This is what lets the salesperson edit quantities/prices in the UI: the
+    surrounding prose the customer/salesperson wrote is left completely alone,
+    only the table block itself — which is fully derived data — gets
+    regenerated, so the numbers in the sent email can never drift from the
+    stored Quotation record. Uses the same "run of consecutive pipe lines"
+    detection as the HTML wrapper that renders the final email.
+    """
+    text = (body_text or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+
+    new_table = _table_lines(line_items, symbol, subtotal, tax_rate, tax_amount, total, tax_label)
+
+    # Find the first run of >=2 consecutive lines containing "|".
+    start = end = None
+    i = 0
+    while i < len(lines):
+        if "|" in lines[i] and lines[i].strip():
+            j = i
+            while j < len(lines) and "|" in lines[j] and lines[j].strip():
+                j += 1
+            if j - i >= 2:
+                start, end = i, j
+                break
+            i = j
+        else:
+            i += 1
+
+    if start is None:
+        # No existing table found (e.g. body was cleared) — append one.
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(new_table)
+        return "\n".join(lines)
+
+    return "\n".join(lines[:start] + new_table + lines[end:])
 
 
 DEFAULT_PRICING = {

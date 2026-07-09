@@ -6,7 +6,7 @@
 
 <div class="grid lg:grid-cols-2 gap-5 mt-4">
 
-  <!-- Left: original request + itemised breakdown -->
+  <!-- Left: original request + EDITABLE itemised breakdown -->
   <div class="space-y-5">
     <div class="surface rounded-2xl p-5">
       <h2 class="font-display font-semibold mb-1">Customer request</h2>
@@ -19,86 +19,368 @@
     </div>
 
     <div class="surface rounded-2xl p-5">
-      <h2 class="font-display font-semibold mb-3">Itemised pricing</h2>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-semibold">Itemised pricing</h2>
+        {% if quotation.status == "pending" %}
+        <button type="button" id="nx-add-item" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg surface-2 hover:bg-[var(--surface-2)]" style="color:var(--accent)">+ Add item</button>
+        {% endif %}
+      </div>
+      {% if quotation.status == "pending" %}
+      <p class="text-xs text-muted mb-2">Edit qty / price, or add a new line — totals update live</p>
+      {% endif %}
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm" id="nx-items-table">
           <thead>
             <tr class="text-xs text-muted text-left border-b border-token">
               <th class="py-2 pr-3 font-semibold">Item</th>
-              <th class="py-2 px-3 font-semibold text-right">Qty</th>
-              <th class="py-2 px-3 font-semibold text-right">Unit price</th>
-              <th class="py-2 pl-3 font-semibold text-right">Amount</th>
+              <th class="py-2 px-2 font-semibold text-right w-20">Qty</th>
+              <th class="py-2 px-2 font-semibold text-right w-28">Unit price</th>
+              <th class="py-2 pl-3 font-semibold text-right w-28">Amount</th>
+              {% if quotation.status == "pending" %}
+              <th class="py-2 pl-2 w-8"></th>
+              {% endif %}
             </tr>
           </thead>
-          <tbody>
+          <tbody id="nx-items-tbody">
             {% for li in quotation.line_items %}
-            <tr class="border-b border-token/50">
-              <td class="py-2 pr-3">{{ li.description }}</td>
-              <td class="py-2 px-3 text-right font-mono">{{ li.quantity }}</td>
-              <td class="py-2 px-3 text-right font-mono">{% if li.found %}{{ quotation.currency_symbol }}{{ li.unit_price|floatformat:2 }}{% else %}<span class="text-muted">On request</span>{% endif %}</td>
-              <td class="py-2 pl-3 text-right font-mono">{% if li.found %}{{ quotation.currency_symbol }}{{ li.line_total|floatformat:2 }}{% else %}<span class="text-muted">On request</span>{% endif %}</td>
+            <tr class="border-b border-token/50" data-idx="{{ forloop.counter0 }}">
+              <td class="py-2 pr-3">
+                {% if quotation.status == "pending" %}
+                <input type="text" class="nx-item-desc w-full bg-transparent border border-token rounded-lg px-2 py-1 text-sm focus:outline-none" value="{{ li.description }}">
+                {% else %}
+                {{ li.description }}
+                {% endif %}
+              </td>
+              <td class="py-2 px-2 text-right">
+                {% if quotation.status == "pending" %}
+                <input type="number" min="0" step="1" class="nx-item-qty w-16 bg-transparent border border-token rounded-lg px-2 py-1 text-right font-mono text-sm focus:outline-none" value="{{ li.quantity }}">
+                {% else %}
+                <span class="font-mono">{{ li.quantity }}</span>
+                {% endif %}
+              </td>
+              <td class="py-2 px-2 text-right">
+                {% if quotation.status == "pending" %}
+                <input type="number" min="0" step="0.01" class="nx-item-price w-24 bg-transparent border border-token rounded-lg px-2 py-1 text-right font-mono text-sm focus:outline-none" value="{{ li.unit_price }}" data-found="{{ li.found|yesno:'1,0' }}">
+                {% else %}
+                <span class="font-mono">{% if li.found %}{{ quotation.currency_symbol }}{{ li.unit_price|floatformat:2 }}{% else %}<span class="text-muted">On request</span>{% endif %}</span>
+                {% endif %}
+              </td>
+              <td class="py-2 pl-3 text-right font-mono nx-item-amount">{% if li.found %}{{ quotation.currency_symbol }}{{ li.line_total|floatformat:2 }}{% else %}<span class="text-muted">On request</span>{% endif %}</td>
+              {% if quotation.status == "pending" %}
+              <td class="py-2 pl-2 text-right">
+                <button type="button" class="nx-item-remove text-muted hover:text-[var(--danger)]" title="Remove item">✕</button>
+              </td>
+              {% endif %}
             </tr>
             {% endfor %}
           </tbody>
           <tfoot class="text-sm">
             <tr>
               <td colspan="3" class="py-2 pr-3 text-right text-muted">Subtotal</td>
-              <td class="py-2 pl-3 text-right font-mono">{{ quotation.currency_symbol }}{{ quotation.subtotal|floatformat:2 }}</td>
+              <td class="py-2 pl-3 text-right font-mono" id="nx-subtotal">{{ quotation.currency_symbol }}{{ quotation.subtotal|floatformat:2 }}</td>
             </tr>
-            {% if quotation.tax_rate %}
-            <tr>
-              <td colspan="3" class="py-2 pr-3 text-right text-muted">Tax ({{ quotation.tax_rate|floatformat:"-2" }}%)</td>
-              <td class="py-2 pl-3 text-right font-mono">{{ quotation.currency_symbol }}{{ quotation.tax_amount|floatformat:2 }}</td>
+            <tr id="nx-tax-row" {% if not quotation.tax_rate %}style="display:none"{% endif %}>
+              <td colspan="3" class="py-2 pr-3 text-right text-muted">Tax (<span id="nx-tax-rate">{{ quotation.tax_rate|floatformat:"-2" }}</span>%)</td>
+              <td class="py-2 pl-3 text-right font-mono" id="nx-tax-amount">{{ quotation.currency_symbol }}{{ quotation.tax_amount|floatformat:2 }}</td>
             </tr>
-            {% endif %}
             <tr class="border-t border-token">
               <td colspan="3" class="py-2 pr-3 text-right font-semibold">Total</td>
-              <td class="py-2 pl-3 text-right font-mono font-semibold" style="color:var(--accent)">{{ quotation.currency_symbol }}{{ quotation.total|floatformat:2 }}</td>
+              <td class="py-2 pl-3 text-right font-mono font-semibold" style="color:var(--accent)" id="nx-total">{{ quotation.currency_symbol }}{{ quotation.total|floatformat:2 }}</td>
             </tr>
           </tfoot>
         </table>
       </div>
+      <p class="text-xs text-muted mt-3">Amount = Quantity × Unit price. Subtotal, tax and total are always calculated automatically — they can't be typed in directly.</p>
     </div>
   </div>
 
-  <!-- Right: editable covering email + approve/reject -->
-  <div class="surface rounded-2xl p-5">
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="font-display font-semibold">Quotation email</h2>
-      <span class="chip" style="background:var(--accent-soft);color:var(--accent)">{{ quotation.currency_symbol }}{{ quotation.total|floatformat:2 }}</span>
+  <!-- Right: editable covering email + live preview + approve/reject -->
+  <div class="space-y-5">
+    <div class="surface rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-semibold">Quotation email</h2>
+        <span class="chip" style="background:var(--accent-soft);color:var(--accent)" id="nx-total-chip">{{ quotation.currency_symbol }}{{ quotation.total|floatformat:2 }}</span>
+      </div>
+
+      {% if quotation.status == "pending" %}
+      <form method="post" id="nx-quotation-form">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="text-xs font-semibold text-muted">To</label>
+          <p class="text-sm mt-1">{{ quotation.to_address }}</p>
+        </div>
+        <div class="mb-3">
+          <label class="text-xs font-semibold text-muted">Subject</label>
+          <input type="text" name="subject" id="nx-subject" value="{{ quotation.subject }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <div class="mb-3">
+          <label class="text-xs font-semibold text-muted">Email body (editable before sending)</label>
+          <textarea name="body" id="nx-body" rows="14" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none">{{ quotation.body }}</textarea>
+          <p class="text-xs text-muted mt-1.5">The pricing table here is regenerated automatically from the table above. Feel free to edit the surrounding wording.</p>
+        </div>
+        <input type="hidden" name="line_items_json" id="nx-line-items-json">
+        <div class="mb-4">
+          <label class="text-xs font-semibold text-muted">Notes (optional)</label>
+          <input type="text" name="notes" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none" placeholder="Reason for approval / rejection">
+        </div>
+        <div class="flex gap-3">
+          <button name="action" value="approve" class="flex-1 py-2.5 rounded-xl text-sm font-semibold btn-primary">✓ Approve &amp; Send</button>
+          <button name="action" value="reject" class="flex-1 py-2.5 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]" style="color:var(--danger)">✗ Reject</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="p-3 rounded-xl surface-2 text-sm leading-relaxed whitespace-pre-line">{{ quotation.body }}</div>
+      <p class="text-xs text-muted mt-3">Status: <strong>{{ quotation.get_status_display }}</strong>{% if quotation.reviewed_at %} · {{ quotation.reviewed_at|date:"d M Y, H:i" }}{% endif %}</p>
+      {% if quotation.notes %}<p class="text-xs text-muted mt-1">Notes: {{ quotation.notes }}</p>{% endif %}
+      {% endif %}
     </div>
 
-    {% if quotation.status == "pending" %}
-    <form method="post">
-      {% csrf_token %}
-      <div class="mb-3">
-        <label class="text-xs font-semibold text-muted">To</label>
-        <p class="text-sm mt-1">{{ quotation.to_address }}</p>
+    <!-- Live "what the customer sees" preview -->
+    <div class="surface rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-semibold">Customer preview</h2>
+        <span class="text-xs text-muted">Live · same branded HTML the customer receives</span>
       </div>
-      <div class="mb-3">
-        <label class="text-xs font-semibold text-muted">Subject</label>
-        <input type="text" name="subject" value="{{ quotation.subject }}" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none">
+      <div class="mx-auto" style="max-width:360px;">
+        <div class="rounded-[28px] border border-token p-2 surface-2">
+          <div class="rounded-[20px] overflow-hidden bg-white" style="height:520px;">
+            <iframe id="nx-preview-frame" title="Email preview" style="width:100%;height:100%;border:0;"></iframe>
+          </div>
+        </div>
       </div>
-      <div class="mb-3">
-        <label class="text-xs font-semibold text-muted">Email body (editable before sending)</label>
-        <textarea name="body" rows="16" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none">{{ quotation.body }}</textarea>
-        <p class="text-xs text-muted mt-1.5">The pricing table is written as a pipe table (| Item | Qty | … |). It renders as a real branded HTML table in the sent email. Edit prices or wording here if needed.</p>
-      </div>
-      <div class="mb-4">
-        <label class="text-xs font-semibold text-muted">Notes (optional)</label>
-        <input type="text" name="notes" class="w-full mt-1 bg-transparent border border-token rounded-lg px-3 py-2 text-sm focus:outline-none" placeholder="Reason for approval / rejection">
-      </div>
-      <div class="flex gap-3">
-        <button name="action" value="approve" class="flex-1 py-2.5 rounded-xl text-sm font-semibold btn-primary">✓ Approve &amp; Send</button>
-        <button name="action" value="reject" class="flex-1 py-2.5 rounded-xl text-sm font-semibold surface hover:bg-[var(--surface-2)]" style="color:var(--danger)">✗ Reject</button>
-      </div>
-    </form>
-    {% else %}
-    <div class="p-3 rounded-xl surface-2 text-sm leading-relaxed whitespace-pre-line">{{ quotation.body }}</div>
-    <p class="text-xs text-muted mt-3">Status: <strong>{{ quotation.get_status_display }}</strong>{% if quotation.reviewed_at %} · {{ quotation.reviewed_at|date:"d M Y, H:i" }}{% endif %}</p>
-    {% if quotation.notes %}<p class="text-xs text-muted mt-1">Notes: {{ quotation.notes }}</p>{% endif %}
-    {% endif %}
+    </div>
   </div>
 </div>
 
+{% if quotation.status == "pending" %}
+<script>
+(function () {
+  "use strict";
+
+  var CURRENCY = "{{ quotation.currency_symbol|escapejs }}";
+  var TAX_RATE = {{ quotation.tax_rate|default:0 }};
+  var TAX_LABEL_MATCH = document.getElementById("nx-body").value.match(/\|\s*([^|(]+?)\s*\(([\d.]+)%\)\s*\|/);
+  var TAX_LABEL = TAX_LABEL_MATCH ? TAX_LABEL_MATCH[1].trim() : "Tax";
+  var COMPANY_NAME = "{{ COMPANY_NAME|default:'Nxvora'|escapejs }}";
+
+  var tbody = document.getElementById("nx-items-tbody");
+  var addBtn = document.getElementById("nx-add-item");
+  var bodyTa = document.getElementById("nx-body");
+  var subjectInput = document.getElementById("nx-subject");
+  var lineItemsHidden = document.getElementById("nx-line-items-json");
+  var frame = document.getElementById("nx-preview-frame");
+
+  function makeRow() {
+    var tr = document.createElement("tr");
+    tr.className = "border-b border-token/50";
+    tr.innerHTML =
+      '<td class="py-2 pr-3"><input type="text" class="nx-item-desc w-full bg-transparent border border-token rounded-lg px-2 py-1 text-sm focus:outline-none" placeholder="Item description" value=""></td>' +
+      '<td class="py-2 px-2 text-right"><input type="number" min="0" step="1" class="nx-item-qty w-16 bg-transparent border border-token rounded-lg px-2 py-1 text-right font-mono text-sm focus:outline-none" value="1"></td>' +
+      '<td class="py-2 px-2 text-right"><input type="number" min="0" step="0.01" class="nx-item-price w-24 bg-transparent border border-token rounded-lg px-2 py-1 text-right font-mono text-sm focus:outline-none" value="0" data-found="1"></td>' +
+      '<td class="py-2 pl-3 text-right font-mono nx-item-amount"></td>' +
+      '<td class="py-2 pl-2 text-right"><button type="button" class="nx-item-remove text-muted hover:text-[var(--danger)]" title="Remove item">✕</button></td>';
+    return tr;
+  }
+
+  if (addBtn) {
+    addBtn.addEventListener("click", function () {
+      var tr = makeRow();
+      tbody.appendChild(tr);
+      updateAll();
+      var desc = tr.querySelector(".nx-item-desc");
+      if (desc) desc.focus();
+    });
+  }
+
+  function money(n) {
+    n = isFinite(n) ? n : 0;
+    return CURRENCY + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function readItems() {
+    var rows = tbody.querySelectorAll("tr");
+    var items = [];
+    rows.forEach(function (row) {
+      var descEl = row.querySelector(".nx-item-desc");
+      var qtyEl = row.querySelector(".nx-item-qty");
+      var priceEl = row.querySelector(".nx-item-price");
+      var desc = descEl ? descEl.value.trim() : row.cells[0].textContent.trim();
+      var qty = qtyEl ? (parseFloat(qtyEl.value) || 0) : 0;
+      var price = priceEl ? (parseFloat(priceEl.value) || 0) : 0;
+      var found = priceEl ? priceEl.dataset.found !== "0" : true;
+      var lineTotal = found ? qty * price : 0;
+      items.push({
+        description: desc || "Item",
+        quantity: qty,
+        unit_price: price,
+        line_total: lineTotal,
+        found: found,
+      });
+      var amtCell = row.querySelector(".nx-item-amount");
+      if (amtCell) amtCell.textContent = found ? money(lineTotal) : "On request";
+    });
+    return items;
+  }
+
+  function computeTotals(items) {
+    var subtotal = 0;
+    items.forEach(function (it) { subtotal += it.line_total || 0; });
+    subtotal = Math.round(subtotal * 100) / 100;
+    var taxAmount = Math.round(subtotal * (TAX_RATE || 0) / 100 * 100) / 100;
+    var total = Math.round((subtotal + taxAmount) * 100) / 100;
+    return { subtotal: subtotal, taxAmount: taxAmount, total: total };
+  }
+
+  function buildTableLines(items, totals) {
+    var lines = ["| Item | Quantity | Unit Price | Amount |", "| --- | --- | --- | --- |"];
+    items.forEach(function (it) {
+      var unit = it.found ? money(it.unit_price) : "On request";
+      var amount = it.found ? money(it.line_total) : "On request";
+      lines.push("| " + it.description + " | " + it.quantity + " | " + unit + " | " + amount + " |");
+    });
+    lines.push("| Subtotal |  |  | " + money(totals.subtotal) + " |");
+    if (TAX_RATE) {
+      lines.push("| " + TAX_LABEL + " (" + TAX_RATE + "%) |  |  | " + money(totals.taxAmount) + " |");
+    }
+    lines.push("| Total |  |  | " + money(totals.total) + " |");
+    return lines;
+  }
+
+  // Mirrors the server's rebuild_body_table(): find the first run of >=2
+  // consecutive pipe-lines in the text and swap it for a freshly built table,
+  // leaving all surrounding prose exactly as the user wrote it.
+  function spliceTable(text, newLines) {
+    var lines = text.replace(/\r\n/g, "\n").split("\n");
+    var start = -1, end = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].indexOf("|") !== -1 && lines[i].trim() !== "") {
+        var j = i;
+        while (j < lines.length && lines[j].indexOf("|") !== -1 && lines[j].trim() !== "") j++;
+        if (j - i >= 2) { start = i; end = j; break; }
+        i = j;
+      }
+    }
+    if (start === -1) {
+      if (lines.length && lines[lines.length - 1].trim() !== "") lines.push("");
+      return lines.concat(newLines).join("\n");
+    }
+    return lines.slice(0, start).concat(newLines, lines.slice(end)).join("\n");
+  }
+
+  // Small mirror of html_wrapper.py's rendering so the preview matches the
+  // real sent email pixel-for-pixel (same brand colours, same table style).
+  var BRAND = "#E0405C", INK = "#1c2430", MUTED = "#6b7280", BG = "#f4f5f7", CARD = "#ffffff";
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function renderTable(rowLines) {
+    var rows = rowLines.map(function (l) {
+      var inner = l.trim();
+      if (inner.charAt(0) === "|") inner = inner.slice(1);
+      if (inner.charAt(inner.length - 1) === "|") inner = inner.slice(0, -1);
+      return inner.split("|").map(function (c) { return c.trim(); });
+    });
+    var header = rows[0], body = rows.slice(1);
+    if (body.length && /^:?-{2,}:?$/.test(body[0][0] || "")) body = body.slice(1);
+    body = body.filter(function (r) { return !/^:?-{2,}:?$/.test(r[0] || ""); });
+    var ncols = header.length;
+    var thStyle = "padding:10px 14px;text-align:left;font-size:13px;font-weight:600;color:#fff;background:" + BRAND + ";border:1px solid " + BRAND + ";";
+    var tdStyle = "padding:10px 14px;text-align:left;font-size:14px;color:" + INK + ";border:1px solid #e6e8eb;vertical-align:top;";
+    var tdAlt = tdStyle + "background:#faf7f8;";
+    var html = '<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:4px 0 20px;"><thead><tr>';
+    for (var c = 0; c < ncols; c++) html += '<th style="' + thStyle + '">' + esc(header[c] || "") + "</th>";
+    html += "</tr></thead><tbody>";
+    body.forEach(function (r, idx) {
+      var style = idx % 2 ? tdAlt : tdStyle;
+      html += "<tr>";
+      for (var c2 = 0; c2 < ncols; c2++) html += '<td style="' + style + '">' + esc(r[c2] || "") + "</td>";
+      html += "</tr>";
+    });
+    html += "</tbody></table>";
+    return html;
+  }
+
+  function paragraphsToHtml(text) {
+    var lines = (text || "").replace(/\r\n/g, "\n").split("\n");
+    var segments = [];
+    lines.forEach(function (line) {
+      var kind = line.indexOf("|") !== -1 && line.trim() !== "" ? "table" : "text";
+      if (segments.length && segments[segments.length - 1][0] === kind) {
+        segments[segments.length - 1][1].push(line);
+      } else {
+        segments.push([kind, [line]]);
+      }
+    });
+    var out = [];
+    segments.forEach(function (seg) {
+      var kind = seg[0], seglines = seg[1];
+      if (kind === "table" && seglines.filter(function (l) { return l.trim(); }).length >= 2) {
+        out.push(renderTable(seglines));
+      } else {
+        var blocks = seglines.join("\n").split(/\n\s*\n/);
+        blocks.forEach(function (b) {
+          b = b.trim();
+          if (!b) return;
+          out.push('<p style="margin:0 0 16px;color:' + INK + ';font-size:15px;line-height:1.6;">' + esc(b).replace(/\n/g, "<br>") + "</p>");
+        });
+      }
+    });
+    return out.join("\n");
+  }
+
+  function renderPreview() {
+    var bodyHtml = paragraphsToHtml(bodyTa.value);
+    var doc = '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0"></head>' +
+      '<body style="margin:0;padding:0;background:' + BG + ';font-family:Segoe UI,Helvetica,Arial,sans-serif;">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + BG + ';padding:14px 0;"><tr><td align="center">' +
+      '<table role="presentation" width="330" cellpadding="0" cellspacing="0" style="width:330px;max-width:94%;background:' + CARD + ';border-radius:14px;overflow:hidden;box-shadow:0 1px 4px rgba(16,24,40,0.08);">' +
+      '<tr><td style="background:' + BRAND + ';padding:16px 20px;"><span style="font-size:16px;font-weight:700;color:#fff;">' + esc(COMPANY_NAME) + '</span></td></tr>' +
+      '<tr><td style="padding:18px 20px 6px;">' + bodyHtml + '</td></tr>' +
+      '<tr><td style="padding:14px 20px 18px;border-top:1px solid #eef0f2;"><p style="margin:0;color:' + MUTED + ';font-size:11px;line-height:1.6;">' + esc(COMPANY_NAME) + ' Technologies</p></td></tr>' +
+      '</table></td></tr></table></body></html>';
+    frame.srcdoc = doc;
+  }
+
+  function updateAll() {
+    var items = readItems();
+    var totals = computeTotals(items);
+
+    document.getElementById("nx-subtotal").textContent = money(totals.subtotal);
+    document.getElementById("nx-total").textContent = money(totals.total);
+    document.getElementById("nx-total-chip").textContent = money(totals.total);
+    var taxRow = document.getElementById("nx-tax-row");
+    if (TAX_RATE) {
+      taxRow.style.display = "";
+      document.getElementById("nx-tax-amount").textContent = money(totals.taxAmount);
+    } else {
+      taxRow.style.display = "none";
+    }
+
+    var tableLines = buildTableLines(items, totals);
+    bodyTa.value = spliceTable(bodyTa.value, tableLines);
+    lineItemsHidden.value = JSON.stringify(items);
+
+    renderPreview();
+  }
+
+  tbody.addEventListener("input", updateAll);
+  tbody.addEventListener("click", function (e) {
+    var btn = e.target.closest(".nx-item-remove");
+    if (!btn) return;
+    var row = btn.closest("tr");
+    if (row) row.remove();
+    updateAll();
+  });
+  bodyTa.addEventListener("input", renderPreview);
+  subjectInput.addEventListener("input", renderPreview);
+
+  updateAll();
+})();
+</script>
+{% endif %}
 {% endblock %}

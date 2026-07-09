@@ -1,10 +1,10 @@
-# __pycache__/
-# *.pyc
+__pycache__/
+*.pyc
 venv/
 .venv/
-# db.sqlite3
-# staticfiles/
-# media/
-# agent_core/storage/ms_token_cache.bin
-# agent_core/logs/
-# .env
+db.sqlite3
+staticfiles/
+media/
+agent_core/storage/ms_token_cache.bin
+agent_core/logs/
+.env

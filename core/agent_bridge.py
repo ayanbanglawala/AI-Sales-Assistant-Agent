@@ -961,9 +961,10 @@ def _propose_and_wait(email, convo, decision, scheduler, reason, slots=None,
     from tools.calendar.scheduling_config import load_config
 
     if slots is None:
+        from tools.calendar.scheduling_config import agent_now
         cfg = load_config()
         slots = scheduler.availability.find_next_available_slots(
-            start_date=datetime.now().date().isoformat(),
+            start_date=agent_now().date().isoformat(),
             duration=duration,
             count=cfg.get("proposal_count", 3),
             max_days=cfg.get("slot_search_days", 14),
